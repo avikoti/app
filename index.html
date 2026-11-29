@@ -332,6 +332,7 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 header h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header h1:not([hidden]){flex:1 1 45%}
+.m-stopbtn{display:block;width:100%;min-height:44px;margin-top:14px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:transparent;color:#fff;font:700 .9rem inherit;font-family:inherit;cursor:pointer}.m-stopbtn:disabled{opacity:.4;cursor:not-allowed}.m-hero{position:relative}.m-copy{position:absolute;top:10px;right:10px;min-width:40px;min-height:40px;color:rgba(255,255,255,.75)}
 </style>
 </head>
 <body>
@@ -356,6 +357,8 @@ const TID={Koti:'tontine','Foyer':'adogbe'};
 let TYPES=['Koti','Foyer'],CARDS=[];
 const BASE=k=>String(k).split('#')[0];
 const CN=k=>CARDS.find(c=>c.id===BASE(k));
+const WEEK_TOURS=53,isW=k=>!!(CN(k)&&CN(k).freq==='semaine'),STEP=k=>isW(k)?7:1,LEN=k=>isW(k)?WEEK_TOURS:31;
+const tourAt=(id,day)=>Math.floor((day-MB().cards[id].s)/STEP(id))+1,dayOfTour=(id,d)=>MB().cards[id].s+(d-1)*STEP(id);
 let KEY={};
 const cyOf=(m,k)=>(m&&m.cards[k]&&m.cards[k].cycles)||(m&&m.cycles)||null;
 const cardLabelM=(m,k)=>{const b=CN(k);if(!b)return String(k);const cy=cyOf(m,k);return b.name+(b.type==='Koti'&&cy?' · '+cy+' mois':'')};
@@ -389,15 +392,15 @@ const dbw=fn=>{Qp=Qp.then(fn).catch(async e=>{console.error(e);setMsg('Enregistr
 let TNAME={tontine:'Koti',adogbe:'Foyer'};
 const curTours=(m,id)=>{const v=[...m.cards[id].v].reverse().find(x=>x.from<=TODAY);return v?v.t:0};
 function applyCards(m,rows){const cnt={};rows.forEach(r=>{if(!m.cards[r.card_id])return;cnt[r.card_id]=(cnt[r.card_id]||0)+1;const key=cnt[r.card_id]===1?r.card_id:r.card_id+'#'+cnt[r.card_id];let cc=m.cards[key];if(!cc){cc={s:1,v:[{from:1,t:0}],stop:null};m.cards[key]=cc}const s0=dayOfISO(r.start_date);cc.s=s0;cc.mcid=r.id;cc.cycles=r.cycles||null;cc.v=[{from:1,t:0},{from:s0,t:1}];if(r.removed_from)cc.v.push({from:dayOfISO(r.removed_from),t:0});cc.stop=r.stop_day==null?null:r.stop_day;KEY[r.id]=key});m.draft=Object.fromEntries(CARDS.map(c=>[c.id,curTours(m,c.id)]))}
-async function loadCatalog(){const[ty,cd]=await Promise.all([sb.from('card_types').select('*'),sb.from('cards').select('*')]);chk(ty);chk(cd);TNAME={tontine:'Koti',adogbe:'Foyer'};TYPES=['tontine','adogbe'].filter(i=>TNAME[i]).map(i=>TNAME[i]);CARDS=cd.data.filter(c=>c.active).sort((a,b)=>TYPES.indexOf(TNAME[a.type_id])-TYPES.indexOf(TNAME[b.type_id])||a.value-b.value).map(c=>({id:c.id,name:c.name,v:c.value,type:TNAME[c.type_id]}))}
+async function loadCatalog(){const[ty,cd]=await Promise.all([sb.from('card_types').select('*'),sb.from('cards').select('*')]);chk(ty);chk(cd);TNAME={tontine:'Koti',adogbe:'Foyer'};TYPES=['tontine','adogbe'].filter(i=>TNAME[i]).map(i=>TNAME[i]);CARDS=cd.data.filter(c=>c.active).sort((a,b)=>TYPES.indexOf(TNAME[a.type_id])-TYPES.indexOf(TNAME[b.type_id])||a.value-b.value).map(c=>({id:c.id,name:c.name,v:c.value,type:TNAME[c.type_id],freq:c.frequency==='semaine'?'semaine':'jour'}))}
 async function loadAll(){TODAY=Math.round((todayUTC()-START)/864e5)+1;await loadCatalog();
  const q=t=>sb.from(t).select('*'),R=await Promise.all([q('members').order('created_at'),q('member_types'),q('member_cards').order('created_at'),q('payments').order('created_at'),q('advances').order('created_at'),q('refunds').order('created_at'),sb.from('audit_log').select('*').order('id',{ascending:false}).limit(50)]);
  R.forEach(chk);KEY={};const[me,mt,mc,pa,ad,rf,au]=R.map(r=>r.data);
  S.members=me.map(r=>{const m=mkMember(r.id,r.nom,r.prenom,r.tel,r.quartier,{},'admin',r.idn,mt.filter(x=>x.member_id===r.id).map(x=>TNAME[x.type_id]));applyCards(m,mc.filter(x=>x.member_id===r.id));m.cycles=((mt.find(x=>x.member_id===r.id&&x.type_id==='tontine')||{}).cycles)||null;return m});
- S.payments=pa.map(p=>({id:p.id,rec:p.receipt_no,g:'admin',m:p.member_id,mc:p.member_card_id,card:KEY[p.member_card_id],amount:p.amount,mode:p.mode,ref:p.mobile_money_id||'',status:p.status}));
- S.adv=ad.map(a=>({id:a.id,m:a.member_id,amount:a.amount,rec:a.recovered,t:TNAME[a.type_id]||'Koti'}));
- S.refunds=rf.map(r=>({id:r.id,member:r.member_id,card:KEY[r.member_card_id],mc:r.member_card_id,amount:r.amount,kept:r.kept,paid:r.paid}));
- S.audit=au.map(a=>({who:a.who,txt:a.txt}));
+ S.payments=pa.map(p=>({id:p.id,rec:p.receipt_no,g:'admin',m:p.member_id,mc:p.member_card_id,card:KEY[p.member_card_id],amount:p.amount,mode:p.mode,ref:p.mobile_money_id||'',status:p.status,at:p.created_at}));
+ S.adv=ad.map(a=>({id:a.id,m:a.member_id,amount:a.amount,rec:a.recovered,at:a.created_at,t:TNAME[a.type_id]||'Koti'}));
+ S.refunds=rf.map(r=>({id:r.id,member:r.member_id,card:KEY[r.member_card_id],mc:r.member_card_id,amount:r.amount,kept:r.kept,paid:r.paid,at:r.created_at}));
+ S.audit=au.map(a=>({who:a.who,txt:a.txt,at:a.created_at}));
  S.seq=pa.reduce((mx,p)=>{const x=String(p.receipt_no).match(/^REC-\d+-(\d+)$/);return x?Math.max(mx,parseInt(x[1],10)):mx},0)+1;
  if(!S.members.find(m=>m.id===S.gm))S.gm=S.members[0]?S.members[0].id:null}
 async function enter(session){const role=session&&session.user&&session.user.app_metadata&&session.user.app_metadata.role;if(role!=='admin'){S.auth='denied';render();return}
@@ -419,16 +422,16 @@ async function login(e){e.preventDefault();const f=new FormData(e.target),user=S
  S.err=null;await enter(data.session)}
 function fromTracking(d){const mb=d.membre,m=mkMember(mb.idn,mb.nom,mb.prenom,'',mb.quartier,{},null,mb.idn,(d.types||[]).map(t=>TNAME[t]||t));
  m.cycles=mb.cycles||null;KEY={};applyCards(m,(d.cartes||[]).map(c=>({id:c.id,card_id:c.carte,start_date:c.debut,stop_day:c.arret_jour,removed_from:c.retiree_le,cycles:c.cycles})));
- S.payments=(d.paiements||[]).map(p=>({id:p.recu,rec:p.recu,m:mb.idn,mc:p.carte_membre,card:KEY[p.carte_membre],amount:p.montant,mode:p.mode,ref:'',status:p.statut}));S.adv=[];S.refunds=[];return m}
-const log=(who,txt)=>{S.audit.unshift({who,txt});if(S.auth==='ok'&&!S.suivi)dbw(()=>ins('audit_log',{who,txt}))};
+ S.payments=(d.paiements||[]).map(p=>({id:p.recu,rec:p.recu,m:mb.idn,mc:p.carte_membre,card:KEY[p.carte_membre],amount:p.montant,mode:p.mode,ref:'',status:p.statut,at:p.date}));S.adv=(d.avances||[]).map((a,i)=>({id:'adv'+i,m:mb.idn,amount:a.montant,rec:0,at:a.date,t:TNAME[a.type]||'Koti'}));S.refunds=[];return m}
+const log=(who,txt)=>{S.audit.unshift({who,txt,at:new Date().toISOString()});if(S.auth==='ok'&&!S.suivi)dbw(()=>ins('audit_log',{who,txt}))};
 const MB=()=>S.members.find(m=>m.id===S.gm);
 const nm=m=>m.prenom+' '+m.nom;
 const mname=id=>nm(S.members.find(m=>m.id===id));
 const each=fn=>S.members.map(m=>{const o=S.gm;S.gm=m.id;try{return fn(m)}finally{S.gm=o}});
 const sumAll=f=>each(f).reduce((a,b)=>a+b,0);
 const cardAt=(id,d)=>[...MB().cards[id].v].reverse().find(x=>x.from<=d).t;
-const dueOf=(id,d)=>{const c=MB().cards[id];return(c.stop!==null&&d>c.stop)?0:CN(id).v*cardAt(id,c.s+d-1)};
-const tcOf=id=>TODAY-MB().cards[id].s+1;
+const dueOf=(id,d)=>{const c=MB().cards[id];return(c.stop!==null&&d>c.stop)?0:CN(id).v*cardAt(id,c.s+(d-1)*STEP(id))};
+const tcOf=id=>tourAt(id,TODAY);
 const dueNow=id=>dueOf(id,tcOf(id));
 const held=t=>Object.keys(MB().cards).filter(k=>CN(k)&&MB().cards[k].v.some(x=>x.t>0)&&(!t||CN(k).type===t)).sort((a,b)=>CARDS.findIndex(c=>c.id===BASE(a))-CARDS.findIndex(c=>c.id===BASE(b))||a.localeCompare(b)).map(k=>({...CN(k),id:k,base:BASE(k),name:cardLabelM(MB(),k)}));
 const tabT=l=>l.includes(S.tab)?S.tab:l[0];
@@ -437,11 +440,11 @@ const poolOf=id=>S.payments.filter(p=>p.m===S.gm&&p.card===id).reduce((s,p)=>s+p
 const pool=t=>S.payments.filter(p=>p.m===S.gm&&(!t||(CN(p.card)||{}).type===t)).reduce((s,p)=>s+p.amount,0);
 const advTotal=t=>S.adv.filter(a=>!t||a.t===t).reduce((s,a)=>s+a.amount,0);
 const advMember=t=>S.adv.filter(a=>a.m===S.gm&&(!t||a.t===t)).reduce((s,a)=>s+a.amount-(a.rec||0),0);
-function rows(id){let p=poolOf(id);const t0=tcOf(id);return Array.from({length:31},(_,i)=>{const d=i+1,due=dueOf(id,d),paid=p>=due?due:0;p-=paid;
+function rows(id){let p=poolOf(id);const t0=tcOf(id);return Array.from({length:LEN(id)},(_,i)=>{const d=i+1,due=dueOf(id,d),paid=p>=due?due:0;p-=paid;
  const st=due===0?'susp':paid>=due?'paid':d<t0?'late':d===t0?'due':'future';return{d,due,paid,st}})}
-const sumRows=(id,f,max)=>{const lim=max===undefined?31:max-MB().cards[id].s+1;return rows(id).filter(r=>r.d<=lim).reduce((s,r)=>s+f(r),0)};
+const sumRows=(id,f,max)=>{const lim=max===undefined?LEN(id):tourAt(id,max);return rows(id).filter(r=>r.d<=lim).reduce((s,r)=>s+f(r),0)};
 const owed=t=>held(t).reduce((s,c)=>s+sumRows(c.id,r=>r.due-r.paid,TODAY),0);
-function validAmounts(id){let p=poolOf(id),s=0;const out=[];for(let g=1;g<=31*maxC(id);g++){const due=dueOf(id,g),pd=p>=due?due:0;p-=pd;if(due>pd)out.push(s+=due)}return out}
+function validAmounts(id){let p=poolOf(id),s=0;const out=[];for(let g=1;g<=LEN(id)*maxC(id);g++){const due=dueOf(id,g),pd=p>=due?due:0;p-=pd;if(due>pd)out.push(s+=due)}return out}
 const benef=id=>CN(id)&&CN(id).type==='Koti'?CN(id).v*(cyOf(MB(),id)||1):0;
 const benefOf=t=>held(t).reduce((s,c)=>s+benef(c.id),0);
 const netPool=t=>Math.max(0,pool(t)-benefOf(t));
@@ -453,7 +456,7 @@ const setMsg=(t,ok)=>{const m={t,ok};S.msg=m;S.err=null;if(ok)setTimeout(()=>{if
 const fail=(form,field,text,vals)=>{S.err={form,field,text,vals};S.msg=null};
 const fe=(form,name)=>S.err&&S.err.form===form&&S.err.field===name?`<small class="ferr" id="e-${form}-${name}">${esc(S.err.text)}</small>`:'';
 const totHtml=(id,n)=>{const w=id?validAmounts(id):[];return !id?'Choisissez une carte':!w.length?'Cette carte est entièrement payée':!Number.isInteger(n)||n<1?'Saisissez le nombre de tours':n>w.length?`Il ne reste que ${w.length} tour${w.length>1?'s':''} à payer`:`Montant à collecter : <b>${fmt(w[n-1])}</b>`};
-const cardBox=(t,k)=>`<details class="dd"><summary><span>Choisir les cartes ${t}</span></summary><div class="cards">${CARDS.filter(c=>c.type===t).map(c=>`<label class="chk"><input type="checkbox" name="card_${c.id}"><span><b>${c.name}</b><small>${fmt(c.v)} par jour</small></span></label>`).join('')||'<p class="empty">Aucune carte disponible.</p>'}</div></details>${fe('regf',k)}`;
+const cardBox=(t,k)=>`<details class="dd"><summary><span>Choisir les cartes ${t}</span></summary><div class="cards">${CARDS.filter(c=>c.type===t).map(c=>`<label class="chk"><input type="checkbox" name="card_${c.id}"><span><b>${c.name}</b><small>${fmt(c.v)} par ${c.freq==='semaine'?'semaine':'jour'}</small></span></label>`).join('')||'<p class="empty">Aucune carte disponible.</p>'}</div></details>${fe('regf',k)}`;
 const typeBlock=(t,nm0,k,extra)=>`<div class="tb"><label class="chk"><input type="checkbox" name="${nm0}"><span><b>${t}</b></span></label><div class="tbody"><span class="lb">Cartes ${t}</span>${cardBox(t,k)}${extra||''}</div></div>`;
 const typesField=(form,sel)=>form==='regf'?`<fieldset class="fs"><legend>Type de tontine</legend><div class="tbs">${typeBlock('Koti','type_t','cards_t',`<label>Durée de la tontine (en mois)<select name="cycles"><option value="">Choisir</option>${CYCLES.map(n=>`<option value="${n}">${n} mois</option>`).join('')}</select>${fe('regf','cycles')}</label>`)}${typeBlock('Foyer','type_a','cards_a','')}</div>${fe('regf','type_t')}</fieldset>`:`<div class="opts" style="margin-bottom:12px">${TYPES.map(t=>`<label class="chk"><input type="checkbox" data-act="mtype" data-id="${t}" ${sel.includes(t)?'checked':''}><span><b>${t}</b></span></label>`).join('')}</div>`;
 const cpick=(form,list)=>{const cur=list.find(c=>c.id===S.pc)||list[0];return cur?`<select name="card">${list.map(c=>`<option value="${c.id}" ${c.id===cur.id?'selected':''}>${c.name}</option>`).join('')}</select>${fe(form,'card')}`:`<select name="card" disabled><option>Aucune carte active</option></select>${fe(form,'card')}`};
@@ -474,49 +477,49 @@ function dash(){const mh=msgHtml(),m0=MB(),col=AV[m0.id.charCodeAt(m0.id.length-
  <div class="bar2 top"><div class="avatar big" style="background:${col}" aria-hidden="true">${esc(ini)}</div><b class="bn">${esc(nm(MB()))}</b><div class="sel2">${solo?'':selG()}${selM()}</div><div class="st2"><div class="stat"><b>${fmt(all)}</b><span>total collecté</span></div><div class="stat"><b>${fmt(cash)}</b><span>espèces à remettre</span></div><div class="stat opt"><b>${fmt(all-cash)}</b><span>paiements électroniques</span></div></div></div>
  ${solo?'':`<section class="panel top"><h2>Mon profil</h2>${info(GM())}</section>`}<section class="panel top"><h2>Membre sélectionné</h2>${info(MB())}</section>`}
 
-function calendar(R,s0=1){const G={paid:'✓',late:'!',due:'●',future:'',susp:'–'};
- return `<div class="cal">${R.map(r=>`<div class="day ${r.st} ${r.d===31?'d31':''}"><span><strong>${r.d}</strong> <small>${dateOf(s0+r.d-1)}</small></span><span><span class="g">${r.d===31&&r.due?'★':G[r.st]}</span><br><small>${nb(r.due)}</small></span></div>`).join('')}</div>`}
+function calendar(R,s0=1,st=1,w=false){const G={paid:'✓',late:'!',due:'●',future:'',susp:'–'};
+ return `<div class="cal">${R.map(r=>`<div class="day ${r.st} ${!w&&r.d===31?'d31':''}"><span><strong>${r.d}</strong> <small>${dateOf(s0+(r.d-1)*st)}</small></span><span><span class="g">${!w&&r.d===31&&r.due?'★':G[r.st]}</span><br><small>${nb(r.due)}</small></span></div>`).join('')}</div>`}
 
 const CYCLES=[1,3,6,12];
 const cardLabel=k=>cardLabelM(MB(),k);
-const maxC=id=>(CN(id)&&CN(id).type==='Koti'&&cyOf(MB(),id))||12;
+const maxC=id=>isW(id)?1:((CN(id)&&CN(id).type==='Koti'&&cyOf(MB(),id))||12);
 const ORD=k=>k===1?'1er':k+'e';
 const dfull=d=>new Date(START+(d-1)*864e5).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
 const mAmt=n=>S.hide?'••••••':fmt(n);
 const mLab=c=>c.type;
 const mEye=()=>`<button type="button" class="m-eye" data-act="meye" aria-label="${S.hide?'Afficher':'Masquer'} les montants" aria-pressed="${!!S.hide}"><svg viewBox="0 0 24 24" aria-hidden="true">${S.hide?'<path d="M3 3l18 18M10.6 5.1A9.7 9.7 0 0112 5c6 0 10 7 10 7a17 17 0 01-3.2 3.9M6.5 6.6C3.9 8.4 2 12 2 12s4 7 10 7c1.6 0 3-.4 4.3-1M9.9 9.9a3 3 0 004.2 4.2"/>':'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'}</svg></button>`;
-function cyc(id){const c=MB().cards[id],tc=tcOf(id),mx=maxC(id);let p=poolOf(id),g0=0;const all=[];for(let g=1;g<=31*mx;g++){const due=dueOf(id,g),pd=p>=due?due:0;p-=pd;all.push({due,paid:pd});if(!g0&&due>pd)g0=g}
- const k=g0?Math.ceil(g0/31):c.stop===null?mx:Math.min(mx,Math.max(1,Math.ceil(tc/31))),t=tc-31*(k-1);
- const R=all.slice(31*(k-1),31*k).map((x,i)=>{const d=i+1,st=x.due===0?'susp':x.paid>=x.due?'paid':d<t?'late':d===t?'due':'future';return{d,due:x.due,paid:x.paid,st}});
- return{k,mx,t,R,s:c.s,paid:R.reduce((a,r)=>a+r.paid,0),full:R.reduce((a,r)=>a+r.due,0),owed:R.filter(r=>r.d<=t).reduce((a,r)=>a+r.due-r.paid,0),left:R.filter(r=>r.due>r.paid).length,end:c.s+31*k-1}}
-const mPays=(list,n)=>list.length?list.slice(0,n).map(p=>`<div class="tx"><span class="ti">${p.amount<0?'↗':'↙'}</span><div><b>${esc(cardLabel(p.card))}</b><small>${esc(p.mode)}, ${esc(p.rec)}</small></div><span class="ta ${p.amount<0?'neg':''}">${p.amount<0?'':'+'}${mAmt(p.amount)}</span></div>`).join(''):'<div class="m-empty"><b>Aucun paiement</b><p>Les paiements s’afficheront ici dès le premier versement.</p></div>';
+function cyc(id){const c=MB().cards[id],tc=tcOf(id),mx=maxC(id);let p=poolOf(id),g0=0;const all=[];for(let g=1;g<=LEN(id)*mx;g++){const due=dueOf(id,g),pd=p>=due?due:0;p-=pd;all.push({due,paid:pd});if(!g0&&due>pd)g0=g}
+ const L=LEN(id),k=g0?Math.ceil(g0/L):c.stop===null?mx:Math.min(mx,Math.max(1,Math.ceil(tc/L))),t=tc-L*(k-1);
+ const R=all.slice(L*(k-1),L*k).map((x,i)=>{const d=i+1,st=x.due===0?'susp':x.paid>=x.due?'paid':d<t?'late':d===t?'due':'future';return{d,due:x.due,paid:x.paid,st}});
+ return{k,mx,t,R,s:c.s,paid:R.reduce((a,r)=>a+r.paid,0),full:R.reduce((a,r)=>a+r.due,0),owed:R.filter(r=>r.d<=t).reduce((a,r)=>a+r.due-r.paid,0),left:R.filter(r=>r.due>r.paid).length,end:c.s+(L*k-1)*STEP(id)}}
+const mPays=(list,n)=>list.length?list.slice(0,n).map(p=>`<div class="tx"><span class="ti">${p.amount<0?'↗':'↙'}</span><div><b>${esc(cardLabel(p.card))}</b><small>${dtOf(p.at)?dtOf(p.at)+' · ':''}${esc(p.mode)}, ${esc(p.rec)}</small></div><span class="ta ${p.amount<0?'neg':''}">${p.amount<0?'':'+'}${mAmt(p.amount)}</span></div>`).join(''):'<div class="m-empty"><b>Aucun paiement</b><p>Les paiements s’afficheront ici dès le premier versement.</p></div>';
 function mHome(ro){const m=MB(),types=m.types.filter(t=>t==='Koti'||t==='Foyer'),T=tabT(types.length?types:['Koti']),hs=held(T),cs=hs.map(c=>({c,y:cyc(c.id)})),tot=netPool(T),adv=advOf(T),res=tot-adv,col=AV[m.id.charCodeAt(m.id.length-1)%AV.length],pays=S.payments.filter(p=>p.m===S.gm&&(CN(p.card)||{}).type===T).slice().reverse();
  const top=ro?`<div class="m-top"><div class="m-av" style="background:${col}" aria-hidden="true">${esc((m.prenom[0]+m.nom[0]).toUpperCase())}</div><div><b>${esc(nm(m))}</b><small>Identifiant ${esc(m.idn)}</small></div></div>`:'';
- return `${top}<div class="m-hero"><span class="m-l">Total versé ${mEye()}</span><b class="m-big">${mAmt(tot)}</b><div class="m-two"><div><small>Avance</small><b>${mAmt(adv)}</b></div><div><small>Reste</small><b>${mAmt(res)}</b></div></div></div>
+ return `${top}<div class="m-hero">${ro?'':copyBtn()}<span class="m-l">Total versé ${mEye()}</span><b class="m-big">${mAmt(tot)}</b><div class="m-two"><div><small>Avance</small><b>${mAmt(adv)}</b></div><div><small>Reste</small><b>${mAmt(res)}</b></div></div>${ro?'':`<button type="button" class="m-stopbtn" data-act="stopopen" data-id="${T}" ${hs.some(c=>MB().cards[c.id].stop===null)?'':'disabled'}>Arrêter la tontine</button>`}</div>
  ${benefOf(T)?`<p class="m-sub">Total versé après déduction du bénéfice de l’organisateur (${fmt(benefOf(T))}).</p>`:''}
  ${types.length>1?mTabs(types,T):''}
  <div class="sech" style="align-items:center"><h2>Mes cartes</h2>${ro?'':`<button type="button" class="m-add" data-act="aopen">Ajouter une carte</button>`}</div>
  ${hs.length?`<div class="m-hs">${cs.map(({c,y})=>{const q=y.full?Math.round(y.paid/y.full*100):0;return `<button type="button" class="gcard" data-act="mopen" data-id="${c.id}" aria-label="Voir le détail de la ${c.name}"><div class="gh"><span class="gi ${c.base}">${mLab(c)}</span><b>${c.name}<small class="m-sm">Cycle ${y.k} sur ${y.mx}</small></b><span class="chev">›</span></div><div class="gin"><div class="ga"><b>${mAmt(y.paid)}</b><span>${S.hide?'••••':fmt(y.full)}</span></div><div class="prog ${c.base}" role="progressbar" aria-label="${c.name} versée sur le cycle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${q}"><i style="width:${Math.min(100,q)}%"></i></div><div class="gf"><span>${y.left} tours restants</span><b>${q} %</b></div></div></button>`}).join('')}</div>`:'<div class="m-empty"><b>Aucune carte</b><p>Les cartes de ce membre s’afficheront ici dès que l’administrateur les aura choisies.</p></div>'}
  <div class="sech"><h2>Paiements récents</h2>${pays.length>5?`<button type="button" class="lnk" data-act="mall">${S.mall?'Voir moins':'Voir tout'}</button>`:''}</div>
  <div class="m-blk">${mPays(pays,S.mall?999:5)}</div>`}
-function cycAll(id){const c=MB().cards[id],tc=tcOf(id),mx=maxC(id);let p=poolOf(id);const all=[];for(let g=1;g<=31*mx;g++){const due=dueOf(id,g),pd=p>=due?due:0;p-=pd;all.push({due,paid:pd})}
- return Array.from({length:mx},(_,j)=>{const t=tc-31*j;return{j:j+1,s0:c.s+31*j,R:all.slice(31*j,31*(j+1)).map((x,i)=>{const d=i+1,st=x.due===0?'susp':x.paid>=x.due?'paid':d<t?'late':d===t?'due':'future';return{d,due:x.due,paid:x.paid,st}})}})}
-function mDetail(id,ro){const c=CN(id),y=cyc(id),R=y.R,s0=y.s+31*(y.k-1),late=R.filter(r=>r.d<=y.t&&r.due>r.paid),fut=R.filter(r=>r.d>y.t&&r.d<=30&&r.due>r.paid),d31=y.t<31&&R[30].due>R[30].paid?R[30]:null,stp=MB().cards[id].stop,pays=S.payments.filter(p=>p.m===S.gm&&p.card===id).slice().reverse(),pad=d=>String(d).padStart(2,'0');
- const tour=(r,cls,tag,amt)=>`<div class="m-tour ${cls}"><div class="m-th"><span class="m-n">${r.d}</span><span class="m-tag">${tag}</span></div><small>Tour ${pad(r.d)}, ${dateOf(s0+r.d-1)}</small><b>${mAmt(amt)}</b></div>`;
+function cycAll(id){const c=MB().cards[id],tc=tcOf(id),mx=maxC(id);let p=poolOf(id);const all=[];for(let g=1;g<=LEN(id)*mx;g++){const due=dueOf(id,g),pd=p>=due?due:0;p-=pd;all.push({due,paid:pd})}
+ return Array.from({length:mx},(_,j)=>{const L=LEN(id),t=tc-L*j;return{j:j+1,s0:c.s+STEP(id)*L*j,R:all.slice(L*j,L*(j+1)).map((x,i)=>{const d=i+1,st=x.due===0?'susp':x.paid>=x.due?'paid':d<t?'late':d===t?'due':'future';return{d,due:x.due,paid:x.paid,st}})}})}
+function mDetail(id,ro){const c=CN(id),y=cyc(id),R=y.R,s0=y.s+STEP(id)*LEN(id)*(y.k-1),late=R.filter(r=>r.d<=y.t&&r.due>r.paid),fut=R.filter(r=>r.d>y.t&&r.d<=30&&r.due>r.paid),d31=y.t<31&&R[30].due>R[30].paid?R[30]:null,stp=MB().cards[id].stop,pays=S.payments.filter(p=>p.m===S.gm&&p.card===id).slice().reverse(),pad=d=>String(d).padStart(2,'0');
+ const tour=(r,cls,tag,amt)=>`<div class="m-tour ${cls}"><div class="m-th"><span class="m-n">${r.d}</span><span class="m-tag">${tag}</span></div><small>Tour ${pad(r.d)}, ${dateOf(s0+(r.d-1)*STEP(id))}</small><b>${mAmt(amt)}</b></div>`;
  return `<div class="dtop"><button type="button" class="ib" data-act="mback" aria-label="Retour à l’accueil">‹</button><b>${c.type} - ${cardLabel(id)}</b><span></span></div>
  <div class="m-hero"><span class="m-l">Montant versé ${mEye()}</span><b class="m-big">${mAmt(y.paid)}</b><div class="m-two"><div><small>Tours restants</small><b>${y.left}</b></div><div><small>Nombre du cycle</small><b>${y.k} sur ${y.mx}</b></div></div></div>
- ${stp!==null?`<p class="m-sub">Carte arrêtée après le jour ${stp}.</p>`:''}
+ ${stp!==null?`<p class="m-sub">Carte arrêtée après ${isW(id)?'le tour':'le jour'} ${stp}.</p>`:''}
  ${c.type==='Koti'&&cyOf(MB(),id)?`<p class="m-sub">Bénéfice de l’organisateur : ${mAmt(c.v*cyOf(MB(),id))} (${fmt(c.v)} × ${cyOf(MB(),id)} cycle${cyOf(MB(),id)>1?'s':''}), retenu si la carte est arrêtée avant la fin.</p>`:''}
- <div class="m-mini"><div class="m-blk"><small>Fréquence</small><b>Quotidien</b></div><div class="m-blk"><small>Contribution</small><b>${mAmt(dueNow(id))}</b></div></div>
- <div class="m-cals" id="mcals" role="group" aria-label="Calendriers des cycles, du plus ancien au plus récent">${cycAll(id).map(z=>`<section class="m-calp" ${z.j===y.k?`data-cur="1" data-card="${id}" data-k="${y.k}"`:''} aria-label="Calendrier du ${ORD(z.j)} cycle"><div class="sech"><h2>Calendrier du ${ORD(z.j)} cycle</h2></div><p class="m-sub">Cycle ${z.j} sur ${y.mx}</p>${calendar(z.R,z.s0)}</section>`).join('')}</div>
- <p class="legend"><span>✓ payé</span><span>! en retard</span><span>● à payer aujourd’hui</span><span>– pas d’échéance (carte suspendue ou arrêtée)</span></p>
+ <div class="m-mini"><div class="m-blk"><small>Fréquence</small><b>${isW(id)?'Hebdomadaire':'Quotidien'}</b></div><div class="m-blk"><small>Contribution</small><b>${mAmt(dueNow(id))}</b></div></div>
+ <div class="m-cals" id="mcals" role="group" aria-label="Calendriers des cycles, du plus ancien au plus récent">${cycAll(id).map(z=>`<section class="m-calp" ${z.j===y.k?`data-cur="1" data-card="${id}" data-k="${y.k}"`:''} aria-label="Calendrier du ${ORD(z.j)} cycle"><div class="sech"><h2>Calendrier du ${ORD(z.j)} cycle</h2></div><p class="m-sub">Cycle ${z.j} sur ${y.mx}</p>${calendar(z.R,z.s0,STEP(id),isW(id))}</section>`).join('')}</div>
+ <p class="legend"><span>✓ payé</span><span>! en retard</span><span>● à payer ${isW(id)?'cette semaine':'aujourd’hui'}</span><span>– pas d’échéance (carte suspendue ou arrêtée)</span></p>
  <div class="sech"><h2>Historique</h2>${pays.length>5?`<button type="button" class="lnk" data-act="mall">${S.mall?'Voir moins':'Voir tout'}</button>`:''}</div>
  <div class="m-blk">${mPays(pays,S.mall?999:5)}</div>`}
 function viewMembre(ro){if(!S.members.length)return '<section class="panel"><p class="empty">Aucun membre pour l’instant.</p></section>';
  const det=S.mdet&&held().some(c=>c.id===S.mdet);
- return `${msgHtml()}${ro||det?'':profile()}${det?mDetail(S.mdet,ro):mHome(ro)}`}
+ return `${msgHtml()}${ro||det?'':backRow()}${ro||det?'':profile()}${det?mDetail(S.mdet,ro):mHome(ro)}`}
 
-function cardList(d){const m=MB(),types=TYPES.filter(t=>m.types.includes(t)),item=c=>`<label class="chk ${d[c.id]?'sel':''}"><input type="checkbox" data-act="tog" data-id="${c.id}" ${d[c.id]?'checked':''}><span><b>${c.name}</b><small>${fmt(c.v)} par jour</small></span></label>`;return types.map(t=>(types.length>1?`<div class="gt">${t}</div>`:'')+CARDS.filter(c=>c.type===t).map(item).join('')).join('')}
+function cardList(d){const m=MB(),types=TYPES.filter(t=>m.types.includes(t)),item=c=>`<label class="chk ${d[c.id]?'sel':''}"><input type="checkbox" data-act="tog" data-id="${c.id}" ${d[c.id]?'checked':''}><span><b>${c.name}</b><small>${fmt(c.v)} par ${c.freq==='semaine'?'semaine':'jour'}</small></span></label>`;return types.map(t=>(types.length>1?`<div class="gt">${t}</div>`:'')+CARDS.filter(c=>c.type===t).map(item).join('')).join('')}
 function chooser(){const d=MB().draft,dd=CARDS.reduce((s,c)=>s+c.v*d[c.id],0),pending=S.requests.filter(r=>r.status==='soumise'&&r.type==='changement'&&r.member===S.gm),same=CARDS.every(c=>d[c.id]===cardAt(c.id,TODAY)),sel=CARDS.filter(c=>d[c.id]);
  return `<section class="panel"><h2>Choix des cartes de ${esc(nm(MB()))}</h2><p class="sub">Cochez les cartes du membre, elles se cumulent. ${S.mgrOn?'L’administrateur valide. ':''}Une carte ajoutée commence au jour 1, le jour de l’ajout, et une carte retirée s’arrête dès demain.</p>
   <span class="lb">Types de tontine</span>${typesField('mt',MB().types)}<span class="lb">Cartes du membre</span><details class="dd" id="dd" ${S.dd?'open':''}><summary><span>${sel.length?sel.map(c=>c.name).join(', '):'Choisir les cartes'}</span></summary><div class="cards">${cardList(d)}</div></details>
@@ -543,7 +546,7 @@ async function suivi(e){e.preventDefault();const f=new FormData(e.target),raw=St
  if(!data){fail('suivif','idn','Identifiant non reconnu. Vérifiez-le ou demandez-le à votre administrateur.',v);return render()}
  const m=fromTracking(data);S.members=[m];S.gm=m.id;S.suivi=m;S.err=null;S.msg=null;render()}
 function stopCard(mid,cid){const o=S.gm;S.gm=mid;const k=stopCalc(cid),cc=MB().cards[cid];cc.stop=tcOf(cid);const stopv=cc.stop,mcid=cc.mcid,advUp=[];{let left=k.ded;S.adv.filter(a=>a.m===mid&&a.t===CN(cid).type).forEach(a=>{const t=Math.min(left,a.amount-(a.rec||0));if(t>0){a.rec=(a.rec||0)+t;advUp.push([a.id,a.rec])}left-=t})}
- const rid=crypto.randomUUID();S.refunds.push({id:rid,member:mid,card:cid,mc:mcid,amount:k.refund,kept:k.ret,paid:false});
+ const rid=crypto.randomUUID();S.refunds.push({id:rid,member:mid,card:cid,mc:mcid,amount:k.refund,kept:k.ret,paid:false,at:new Date().toISOString()});
  dbw(async()=>{await upd('member_cards',{stop_day:stopv},'id',mcid);for(const[aid,r] of advUp)await upd('advances',{recovered:r},'id',aid);await ins('refunds',{id:rid,member_id:mid,member_card_id:mcid,amount:k.refund,kept:k.ret})});
  log('Admin',`Arrêt de la ${CN(cid).name} pour ${nm(MB())} : retenue ${fmt(k.ret)}, remboursement ${fmt(k.refund)}.`);S.gm=o;return k}
 function stopPanel(){if(!S.members.length)return '';const o=S.gm,mem=S.members.find(m=>m.id===S.sm)||S.members[0];S.gm=mem.id;
@@ -556,9 +559,9 @@ function stopPanel(){if(!S.members.length)return '';const o=S.gm,mem=S.members.f
 function viewGest(){return dash()+tools()}
 function regSec(){return `<section class="panel"><h2>Inscrire un membre</h2><form id="regf">${pfields('regf')}${typesField('regf',['Koti'])}<button class="btn main" type="submit">Inscrire le membre</button></form></section>`}
 const collRes=()=>{const q=(S.cq||'').trim();if(!S.members.length)return{h:'<p class="empty">Aucun membre. Inscrivez-en un d’abord.</p>',n:''};if(!q)return{h:'',n:''};const r=found(q);return{n:r.length?r.length+' résultat'+(r.length>1?'s':'')+' sur '+S.members.length+' membres':'Aucun résultat',h:r.length?r.map(m=>`<button type="button" class="rs ${S.cm===m.id?'m-sel':''}" data-act="collpick" data-id="${m.id}" aria-pressed="${S.cm===m.id}"><span class="avatar sm" style="background:${AV[m.id.charCodeAt(m.id.length-1)%AV.length]}" aria-hidden="true">${esc((m.prenom[0]+m.nom[0]).toUpperCase())}</span><span><b>${esc(nm(m))}</b><small>${esc(m.quartier)}, ${esc(m.tel)}</small></span></button>`).join(''):`<p class="empty">Aucun membre ne correspond à « ${esc(q)} ». Vérifiez l’orthographe ou cherchez par téléphone, quartier ou identifiant.</p>`}};
-const collSheet=()=>{const r=collRes();return `<div id="csheet" class="m-ov"><div class="m-bd" data-act="collclose"></div><div class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="ctt"><div class="m-sh"><h2 id="ctt">${S.cmode==='adv'?'Avance':'Collecter'}</h2><button type="button" class="ib" data-act="collclose" aria-label="Fermer">×</button></div><label>Rechercher un membre<input id="cq" type="search" placeholder="Nom, tél., quartier, identifiant" value="${esc(S.cq||'')}" autocomplete="off"></label><p class="sub" id="cc" aria-live="polite" style="margin:0">${r.n}</p><div id="cres" class="res">${r.h}</div><button type="button" class="btn main" id="cgo" data-act="collgo" ${S.cm?'':'disabled'}>Valider</button><p class="sub" id="chint" style="margin:0">${S.cm?'':'Choisissez un membre dans la liste pour continuer.'}</p></div></div>`};
+const collSheet=()=>{const r=collRes();return `<div id="csheet" class="m-ov"><div class="m-bd" data-act="collclose"></div><div class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="ctt"><div class="m-sh"><h2 id="ctt">${S.cmode==='adv'?'Avance':S.cmode==='mem'?'Membre':'Collecter'}</h2><button type="button" class="ib" data-act="collclose" aria-label="Fermer">×</button></div><label>Rechercher un membre<input id="cq" type="search" placeholder="Nom, tél., quartier, identifiant" value="${esc(S.cq||'')}" autocomplete="off"></label><p class="sub" id="cc" aria-live="polite" style="margin:0">${r.n}</p><div id="cres" class="res">${r.h}</div><button type="button" class="btn main" id="cgo" data-act="collgo" ${S.cm?'':'disabled'}>Valider</button><p class="sub" id="chint" style="margin:0">${S.cm?'':'Choisissez un membre dans la liste pour continuer.'}</p></div></div>`};
 function updC(){const r=collRes(),a=document.querySelector('#cc'),b=document.querySelector('#cres'),c=document.querySelector('#cgo'),d=document.querySelector('#chint');if(a)a.textContent=r.n;if(b)b.innerHTML=r.h;if(c)c.disabled=!S.cm;if(d)d.textContent=S.cm?'':'Choisissez un membre dans la liste pour continuer.'}
-function collGo(){if(!S.cm||!S.members.some(m=>m.id===S.cm))return false;S.gm=S.cm;S.q='';S.csearch=false;S.err=null;S.cf=null;S.msg=null;if(S.cmode==='adv')S.av=true;else{S.role='membre';S.mdet=null}return true}
+function collGo(){if(!S.cm||!S.members.some(m=>m.id===S.cm))return false;S.gm=S.cm;S.q='';S.csearch=false;S.err=null;S.cf=null;S.msg=null;if(S.cmode==='adv')S.av=true;else{S.role='membre';S.mdet=null;S.mcoll=S.cmode!=='mem'}return true}
 const cardSheet=id=>{const c=CN(id);return `<div id="csheet2" class="m-ov"><div class="m-bd" data-act="cclose"></div><div class="m-sheet" role="dialog" aria-modal="true" aria-label="Enregistrer une collecte"><div class="m-sh"><b>${esc(c.type)} - ${esc(cardLabel(id))}</b><button type="button" class="ib" data-act="cclose" aria-label="Fermer">×</button></div>${collSec(id)}<button type="button" class="btn" data-act="cdetail" data-id="${id}">Voir le détail de la carte</button></div></div>`};
 const addSheet=()=>{const m=MB(),T=['Koti','Foyer'],at=T.includes(S.at)?S.at:(m.types[0]||'Koti'),av=CARDS.filter(c=>c.type===at);
  return `<div id="csheet3" class="m-ov"><div class="m-bd" data-act="aclose"></div><div class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="att"><div class="m-sh"><h2 id="att">Ajouter une carte</h2><button type="button" class="ib" data-act="aclose" aria-label="Fermer">×</button></div><form id="addf"><label>Type<select name="type" id="atype">${T.map(t=>`<option ${t===at?'selected':''}>${t}</option>`).join('')}</select></label><label>Carte<select name="acard" ${av.length?'':'disabled'}>${av.length?av.map(c=>`<option value="${c.id}">${c.name}</option>`).join(''):'<option>Aucune carte disponible</option>'}</select>${fe('addf','acard')}</label>${at==='Koti'?`<label>Durée de la tontine (en mois)<select name="cycles"><option value="">Choisir</option>${CYCLES.map(n=>`<option value="${n}">${n} mois</option>`).join('')}</select>${fe('addf','cycles')}</label>`:''}<button class="btn main" type="submit" ${av.length?'':'disabled'}>Ajouter la carte</button></form></div></div>`};
@@ -575,7 +578,7 @@ function ajoutCarte(e){e.preventDefault();const f=new FormData(e.target),at=Stri
 const insSheet=()=>`<div id="csheet4" class="m-ov"><div class="m-bd" data-act="insclose"></div><div class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="itt"><div class="m-sh"><h2 id="itt">Inscrire un membre</h2><button type="button" class="ib" data-act="insclose" aria-label="Fermer">×</button></div><form id="regf">${pfields('regf')}${typesField('regf',['Koti'])}<button class="btn main" type="submit">Inscrire le membre</button></form></div></div>`;
 const advSheet=()=>{const m=MB();return `<div id="csheet5" class="m-ov"><div class="m-bd" data-act="advclose"></div><div class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="avt"><div class="m-sh"><h2 id="avt">Accorder une avance</h2><button type="button" class="ib" data-act="advclose" aria-label="Fermer">×</button></div><p class="sub" style="margin:0"><b>${esc(nm(m))}</b>. Disponible : ${m.types.map(t=>`<b>${t} ${fmt(Math.max(0,netPool(t)-advMember(t)))}</b>`).join(', ')}.</p><form id="advf"><label>Type<select name="t">${m.types.map(t=>`<option>${t}</option>`).join('')}</select>${fe('advf','t')}</label><label>Montant (FCFA)<input name="a" type="number" min="1" step="1" inputmode="numeric">${fe('advf','a')}</label><button class="btn main" type="submit">${S.mgrOn?'Soumettre la demande':'Accorder l’avance'}</button></form></div></div>`};
 function updH(){const l=document.querySelector('#hres');if(!l)return;const q=(S.hq||'').trim();if(!q){l.innerHTML='';return}const r=found(q);l.innerHTML=r.length?r.map(m=>`<button type="button" class="rs" data-act="hpick" data-id="${m.id}"><span class="avatar sm" style="background:${AV[m.id.charCodeAt(m.id.length-1)%AV.length]}" aria-hidden="true">${esc((m.prenom[0]+m.nom[0]).toUpperCase())}</span><span><b>${esc(nm(m))}</b><small>${esc(m.quartier)}, ${esc(m.tel)}</small></span></button>`).join(''):`<p class="empty" style="padding:8px">Aucun membre ne correspond à « ${esc(q)} ».</p>`}
-function syncH(){const hs=document.querySelector('#hsearch');if(!hs)return;const on=S.role==='membre'&&!S.suivi&&S.auth==='ok'&&S.members.length>0;hs.hidden=!on;if(!on){hs.innerHTML='';return}if(!hs.querySelector||!hs.querySelector('#hq'))hs.innerHTML='<label class="sr-only" for="hq">Rechercher un membre</label><input id="hq" type="search" placeholder="Nom, téléphone" autocomplete="off"><div id="hres" class="hres"></div>';const hq=document.querySelector('#hq');if(hq&&document.activeElement!==hq)hq.value=S.hq||'';updH()}
+function syncH(){const hs=document.querySelector('#hsearch');if(!hs)return;const on=false;hs.hidden=!on;if(!on){hs.innerHTML='';return}if(!hs.querySelector||!hs.querySelector('#hq'))hs.innerHTML='<label class="sr-only" for="hq">Rechercher un membre</label><input id="hq" type="search" placeholder="Nom, téléphone" autocomplete="off"><div id="hres" class="hres"></div>';const hq=document.querySelector('#hq');if(hq&&document.activeElement!==hq)hq.value=S.hq||'';updH()}
 function collSec(only){const act=held().filter(c=>MB().cards[c.id].stop===null&&(!only||c.id===only));return `<section class="panel coll"><h2>Enregistrer une collecte</h2>
   <form id="payf"><label>Carte${cpick('payf',act)}</label>
   <label>Nombre de tours<input name="tours" type="number" min="1" step="1" inputmode="numeric" value="1">${fe('payf','tours')}</label>
@@ -596,16 +599,15 @@ function tools(){if(!S.members.length)return regSec();
 
 const I=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC={plus:'<path d="M12 5v14M5 12h14"/>',userplus:'<circle cx="10" cy="8" r="4"/><path d="M3 21c0-4 3-6 7-6M18 9v6M15 12h6"/>',check:'<path d="M5 12l5 5L20 7"/>',coin:'<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 010 3h-3"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 5a3.5 3.5 0 010 6M19 15c2 .8 3 2.500 3 5"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
-function cardAgg(id){const r=each(()=>Object.keys(MB().cards).filter(k=>BASE(k)===id&&MB().cards[k].v.some(x=>x.t>0)).map(k=>{const R=rows(k);return{paid:poolOf(k),full:R.reduce((s,x)=>s+x.due,0),dueNow:sumRows(k,x=>x.due,TODAY),paidNow:sumRows(k,x=>x.paid,TODAY),days:Object.fromEntries(R.map(x=>[MB().cards[k].s+x.d-1,x.paid])),rest:Math.max(0,31-tcOf(k))}})).flat(),sum=k=>r.reduce((s,x)=>s+x[k],0);
+function cardAgg(id){const r=each(()=>Object.keys(MB().cards).filter(k=>BASE(k)===id&&MB().cards[k].v.some(x=>x.t>0)).map(k=>{const R=rows(k);return{paid:poolOf(k),full:R.reduce((s,x)=>s+x.due,0),dueNow:sumRows(k,x=>x.due,TODAY),paidNow:sumRows(k,x=>x.paid,TODAY),days:Object.fromEntries(R.map(x=>[dayOfTour(k,x.d),x.paid])),rest:Math.max(0,LEN(k)-tcOf(k))}})).flat(),sum=k=>r.reduce((s,x)=>s+x[k],0);
  return{n:r.length,rest:Math.max(0,...r.map(x=>x.rest)),paid:sum('paid'),full:sum('full'),dueNow:sum('dueNow'),paidNow:sum('paidNow'),days:(()=>{const o={};r.forEach(x=>{for(const g in x.days)o[g]=(o[g]||0)+x.days[g]});return o})()}}
-function detail(id){const c=CN(id),a=cardAgg(id),pct=a.full?Math.round(a.paid/a.full*100):0,pn=a.dueNow?Math.round(a.paidNow/a.dueNow*100):0,ds=[5,4,3,2,1,0].map(k=>({d:TODAY-k,v:a.days[TODAY-k]||0})),mx=Math.max(1,...ds.map(x=>x.v)),avg=Math.round(ds.reduce((s0,x)=>s0+x.v,0)/6),pays=S.payments.filter(p=>BASE(p.card)===id).slice().reverse(),lab=c.type;
+function detail(id){const c=CN(id),a=cardAgg(id),pct=a.full?Math.round(a.paid/a.full*100):0,pn=a.dueNow?Math.round(a.paidNow/a.dueNow*100):0,ds=isW(id)?[5,4,3,2,1,0].map(k=>{const e=TODAY-7*k;let v=0;for(const g in a.days)if(+g<=e&&+g>e-7)v+=a.days[g];return{d:e,v}}):[5,4,3,2,1,0].map(k=>({d:TODAY-k,v:a.days[TODAY-k]||0})),mx=Math.max(1,...ds.map(x=>x.v)),avg=Math.round(ds.reduce((s0,x)=>s0+x.v,0)/6),pays=S.payments.filter(p=>BASE(p.card)===id).slice().reverse(),lab=c.type;
  return `<div class="dtop"><button class="ib" data-act="cback" aria-label="Retour au tableau de bord">‹</button><b>Détail de la carte</b><span></span></div>${msgHtml()}
  <div class="dhead"><span class="gi ${id} big">${lab}</span><div class="badge"><span class="bt">${pn} % encaissé</span><small>au ${dateOf(TODAY)}</small></div></div>
- <div><h2 class="dt">${c.name}</h2><p class="sub">${fmt(c.v)} par jour, ${a.n} membre${a.n>1?'s':''}</p></div>
- <section class="panel"><div class="ga"><b>${fmt(a.paid)}</b><span>${fmt(a.full)}</span></div><div class="prog ${id}" role="progressbar" aria-label="Encaissé sur le cycle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${Math.min(100,pct)}%"></i></div><div class="gf"><span>${a.rest} jours restants</span><b>${pct} %</b></div></section>
- <section class="panel"><h2>Cotisations payées par jour</h2><p class="sub">Six derniers jours. Moyenne par jour <b>${fmt(avg)}</b></p><div class="chart" role="img" aria-label="${ds.map(x=>dateOf(x.d)+' : '+fmt(x.v)).join(', ')}">${ds.map(x=>`<div class="cb"><div class="bw"><i style="height:${Math.round(x.v/mx*100)}%"></i></div><span>${dateOf(x.d)}</span></div>`).join('')}</div></section>
- <section class="panel"><h2>Paiements</h2>${pays.length?pays.map(p=>`<div class="tx"><span class="ti">${p.amount<0?'↗':'↙'}</span><div><b>${esc(mname(p.m))}</b><small>${esc(p.mode)}, ${esc(p.rec)}</small></div><span class="ta ${p.amount<0?'neg':''}">${p.amount<0?'':'+'}${fmt(p.amount)}</span></div>`).join(''):'<p class="empty">Aucun paiement sur cette carte.</p>'}</section>
- ${S.mgrOn?'':`<button class="fab" data-act="gocoll" data-id="${id}">+ Enregistrer une collecte</button>`}`}
+ <div><h2 class="dt">${c.name}</h2><p class="sub">${fmt(c.v)} par ${isW(id)?'semaine':'jour'}, ${a.n} membre${a.n>1?'s':''}</p></div>
+ <section class="panel"><div class="ga"><b>${fmt(a.paid)}</b><span>${fmt(a.full)}</span></div><div class="prog ${id}" role="progressbar" aria-label="Encaissé sur le cycle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${Math.min(100,pct)}%"></i></div><div class="gf"><span>${a.rest} ${isW(id)?'semaines restantes':'jours restants'}</span><b>${pct} %</b></div></section>
+ <section class="panel"><h2>Cotisations payées par ${isW(id)?'semaine':'jour'}</h2><p class="sub">${isW(id)?'Six dernières semaines. Moyenne par semaine':'Six derniers jours. Moyenne par jour'} <b>${fmt(avg)}</b></p><div class="chart" role="img" aria-label="${ds.map(x=>dateOf(x.d)+' : '+fmt(x.v)).join(', ')}">${ds.map(x=>`<div class="cb"><div class="bw"><i style="height:${Math.round(x.v/mx*100)}%"></i></div><span>${dateOf(x.d)}</span></div>`).join('')}</div></section>
+ <section class="panel"><h2>Paiements</h2>${pays.length?pays.map(p=>`<div class="tx"><span class="ti">${p.amount<0?'↗':'↙'}</span><div><b>${esc(mname(p.m))}</b><small>${dtOf(p.at)?dtOf(p.at)+' · ':''}${esc(p.mode)}, ${esc(p.rec)}</small></div><span class="ta ${p.amount<0?'neg':''}">${p.amount<0?'':'+'}${fmt(p.amount)}</span></div>`).join(''):'<p class="empty">Aucun paiement sur cette carte.</p>'}</section>`}
 const aseg=()=>S.mgrOn||(S.aview||'tableau')==='tableau'?'':`<div class="dtop"><button type="button" class="ib" data-act="aview" data-id="tableau" aria-label="Retour au tableau de bord">‹</button><b>Opérations</b><span></span></div>`;
 function viewAdmin(){const T=tabT(['Koti','Foyer']);if(S.cdet)return detail(S.cdet);if(!S.mgrOn&&S.aview==='collecte')return S.members.length?aseg()+dash()+tools():aseg()+msgHtml()+regSec();
  const att=sumAll(()=>held(T).reduce((s,c)=>s+sumRows(c.id,r=>r.due,TODAY),0)),p=S.payments.filter(x=>(CN(x.card)||{}).type===T).reduce((s,x)=>s+x.amount,0);
@@ -620,7 +622,7 @@ function viewAdmin(){const T=tabT(['Koti','Foyer']);if(S.cdet)return detail(S.cd
  <div class="acts2" style="grid-template-columns:repeat(${acts.length},1fr)">${acts.map(x=>x.h?`<a class="hact" href="${x.h}"><span class="c">${I(x.i)}</span>${x.l}</a>`:`<button type="button" class="hact" data-act="${x.a||'aview'}" data-id="collecte"><span class="c">${I(x.i)}</span>${x.l}</button>`).join('')}</div></div>
  ${mTabs(['Koti','Foyer'],T)}
  <div class="sech"><h2>Vos cartes</h2><a href="#membres">Voir les membres ›</a></div>
- ${att?`<div class="glist">${CARDS.filter(c=>c.type===T).map(c=>{const g=cardAgg(c.id);if(!g.n)return '';const q=g.full?Math.round(g.paid/g.full*100):0;return `<button type="button" class="gcard" data-act="cdet" data-id="${c.id}" aria-label="Voir le détail de la ${c.name}"><div class="gh"><span class="gi ${c.id}">${c.type}</span><b>${c.name}</b><span class="chev">›</span></div><div class="gin"><div class="ga"><b>${fmt(g.paid)}</b><span>${fmt(g.full)}</span></div><div class="prog ${c.id}" role="progressbar" aria-label="${c.name} encaissée sur le cycle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${q}"><i style="width:${Math.min(100,q)}%"></i></div><div class="gf"><span>${g.rest} jours restants</span><b>${q} %</b></div></div></button>`}).join('')}</div>`:'<p class="empty">Aucune cotisation attendue pour l’instant. Inscrivez un membre et choisissez ses cartes.</p>'}
+ ${att?`<div class="glist">${CARDS.filter(c=>c.type===T).map(c=>{const g=cardAgg(c.id);if(!g.n)return '';const q=g.full?Math.round(g.paid/g.full*100):0;return `<button type="button" class="gcard" data-act="cdet" data-id="${c.id}" aria-label="Voir le détail de la ${c.name}"><div class="gh"><span class="gi ${c.id}">${c.type}</span><b>${c.name}</b><span class="chev">›</span></div><div class="gin"><div class="ga"><b>${fmt(g.paid)}</b><span>${fmt(g.full)}</span></div><div class="prog ${c.id}" role="progressbar" aria-label="${c.name} encaissée sur le cycle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${q}"><i style="width:${Math.min(100,q)}%"></i></div><div class="gf"><span>${g.rest} ${isW(c.id)?'semaines restantes':'jours restants'}</span><b>${q} %</b></div></div></button>`}).join('')}</div>`:'<p class="empty">Aucune cotisation attendue pour l’instant. Inscrivez un membre et choisissez ses cartes.</p>'}
  <div class="grid">
   ${lateBefore?`<a class="stat" href="#membres"><b>${fmt(lateBefore)}</b><span>En retard (${lateCount} membre${lateCount>1?'s':''})</span></a>`:''}
     <div class="stat"><b>${fmt(refTot)}</b><span>Remboursements validés</span></div></div>
@@ -629,14 +631,14 @@ function viewAdmin(){const T=tabT(['Koti','Foyer']);if(S.cdet)return detail(S.cd
  <section class="panel" id="membres"><h2>Membres</h2><div class="wrap"><table><thead><tr><th>Nom</th><th>Prénom</th><th>Téléphone</th><th>Quartier</th>${S.mgrOn?'<th>Gestionnaire</th>':''}<th>Types</th><th>Cartes</th><th class="n">Versé</th><th class="n">Reste dû</th></tr></thead><tbody>${each(m=>!m.types.includes(T)?'':`<tr><td data-label="Nom">${esc(m.nom)}</td><td data-label="Prénom">${esc(m.prenom)}</td><td data-label="Téléphone">${esc(m.tel)}</td><td data-label="Quartier">${esc(m.quartier)}</td>${S.mgrOn?`<td data-label="Gestionnaire">${esc(gn(m.g))}</td>`:''}<td data-label="Types">${esc(m.types.join(', '))}</td><td data-label="Cartes">${held(T).map(c=>c.name+(m.cards[c.id].stop!==null?' (arrêtée)':'')).join(', ')||'aucune'}</td><td class="n" data-label="Versé">${fmt(pool(T))}</td><td class="n" data-label="Reste dû">${fmt(owed(T))}</td></tr>`).join('')}</tbody></table></div></section>
  ${pend.length?`<section class="panel" id="demandes"><h2>Demandes à valider</h2>${pend.map(r=>`<div class="row" style="margin-bottom:8px"><span><b>${lbl(r)}</b> pour ${esc(mname(r.member))}<br><small class="sub">${esc(r.detail)} Soumis par ${esc(r.by)}.</small></span><span><button class="btn main" data-act="ok" data-id="${r.id}">Approuver</button> <button class="btn warn" data-act="no" data-id="${r.id}">Refuser</button></span></div>`).join('')}</section>`:''}
  ${stopPanel()}
- ${S.refunds.some(r=>(CN(r.card)||{}).type===T)?`<section class="panel"><h2>Remboursements</h2>${S.refunds.filter(r=>(CN(r.card)||{}).type===T).map(r=>`<div class="row" style="margin-bottom:8px"><span>${fmt(r.amount)} à ${esc(mname(r.member))} (${cardLabelM(S.members.find(m=>m.id===r.member),r.card)}, retenue ${fmt(r.kept)})</span>${r.paid?'<b>payé</b>':`<button class="btn main" data-act="payref" data-id="${r.id}">Marquer comme payé</button>`}</div>`).join('')}</section>`:''}
+ ${S.refunds.some(r=>(CN(r.card)||{}).type===T)?`<section class="panel"><h2>Remboursements</h2>${S.refunds.filter(r=>(CN(r.card)||{}).type===T).map(r=>`<div class="row" style="margin-bottom:8px"><span>${fmt(r.amount)} à ${esc(mname(r.member))} (${cardLabelM(S.members.find(m=>m.id===r.member),r.card)}, retenue ${fmt(r.kept)})${r.at?`<br><small class="sub">Le ${dtOf(r.at)}</small>`:''}</span>${r.paid?'<b>payé</b>':`<button class="btn main" data-act="payref" data-id="${r.id}">Marquer comme payé</button>`}</div>`).join('')}</section>`:''}
  <section class="panel" id="avances"><h2>Avances</h2><p class="sub">Argent remis à un membre avant la fin du cycle, sur demande du gestionnaire et après votre validation. Chaque avance est déduite du premier remboursement du membre. Total accordé : ${fmt(advTotal(T))}.</p>
-  ${S.adv.some(a=>a.t===T)?`<div class="wrap"><table><tbody>${S.adv.filter(a=>a.t===T).map(a=>`<tr><td>${esc(mname(a.m))}</td><td>${fmt(a.amount)}</td><td>${(a.rec||0)>=a.amount?'déduite':'à déduire'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Aucune avance accordée.</p>'}</section>
+  ${S.adv.some(a=>a.t===T)?`<div class="wrap"><table><tbody>${S.adv.filter(a=>a.t===T).map(a=>`<tr><td>${esc(mname(a.m))}</td><td>${dtOf(a.at)}</td><td>${fmt(a.amount)}</td><td>${(a.rec||0)>=a.amount?'déduite':'à déduire'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Aucune avance accordée.</p>'}</section>
  <section class="panel" id="liens"><h2>Liens de suivi</h2><p class="sub">Chaque membre a un identifiant. Envoyez-lui le lien avec son identifiant : il saisit cet identifiant pour voir ses cartes, ses calendriers et ses paiements, sans pouvoir rien modifier.</p>
   ${S.members.map(m=>`<div class="row" style="margin-bottom:8px"><span><b>${esc(nm(m))}</b><br><small class="sub">Identifiant ${esc(m.idn)}</small></span><span class="lk"><button type="button" class="btn" data-act="copylink" data-id="${m.id}">Copier le lien</button><a class="btn" href="${waLink(m)}" target="_blank" rel="noopener" data-act="sentwa" data-id="${m.id}">Envoyer par WhatsApp</a><a class="btn" href="${linkOf(m)}" target="_blank" rel="noopener">Aperçu</a></span></div>`).join('')}</section>
  <section class="panel" id="parametres"><h2>Paramètres</h2><p class="sub">Catalogue : ${CARDS.map(c=>c.name).join(', ')}. Retenue à l’arrêt : le bénéfice de l’organisateur, soit le montant de la carte multiplié par le nombre de cycles choisi. Aucune retenue sur les cartes Foyer.</p>
   ${SHOW_MGR_TOGGLE?`<div class="row"><span><b>Gestionnaires : ${S.mgrOn?'activés':'désactivés'}</b><br><small class="sub">${S.mgrOn?'Les gestionnaires collectent et soumettent leurs demandes à votre validation.':'Vous gérez seul la plateforme : collecte, inscriptions, cartes et avances sont à votre main, sans validation intermédiaire.'}</small></span><button class="btn ${S.mgrOn?'warn':'main'}" data-act="mgr">${S.mgrOn?'Désactiver':'Activer les gestionnaires'}</button></div>`:''}<p style="margin:14px 0 0"><button class="btn" data-act="logout">Se déconnecter</button></p></section>
- <section class="panel"><h2>Journal d’audit</h2><div class="wrap"><table><tbody>${S.audit.slice(0,10).map(a=>`<tr><td>${esc(a.who)}</td><td>${esc(a.txt)}</td></tr>`).join('')}</tbody></table></div></section>`}
+ <section class="panel"><h2>Journal d’audit</h2><div class="wrap"><table><tbody>${S.audit.slice(0,10).map(a=>`<tr><td>${dtOf(a.at)}</td><td>${esc(a.who)}</td><td>${esc(a.txt)}</td></tr>`).join('')}</tbody></table></div></section>`}
 
 function render(){
  const hel=$('#hello');if(hel){const who=S.suivi?(S.suivi==='ask'?'':S.suivi.prenom):S.auth!=='ok'?'':(S.role==='admin'?'Admin':S.role==='membre'?(MB()?MB().prenom:''):GM().prenom);hel.textContent='Bonjour'+(who?', '+who:'')}
@@ -646,7 +648,7 @@ function render(){
  document.querySelectorAll('nav button').forEach(b=>{b.hidden=b.dataset.role==='gestionnaire'&&!S.mgrOn;b.setAttribute('aria-pressed',b.dataset.role===S.role)});
  $('#app').innerHTML=S.suivi?(S.suivi==='ask'?viewSuiviForm():viewMembre(true)):S.auth!=='ok'?viewAuth():S.role==='membre'?viewMembre():S.role==='gestionnaire'?viewGest():viewAdmin();
  const mc=document.querySelector('#mcals');if(mc&&mc.querySelector){const cur=mc.querySelector('[data-cur]');if(cur){const left=cur.offsetLeft,cid=cur.dataset.card,ck=+cur.dataset.k,pv=S.calk,calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(pv&&pv.id===cid&&pv.k<ck&&mc.scrollTo&&!calm){mc.scrollLeft=cur.previousElementSibling?cur.previousElementSibling.offsetLeft:0;mc.scrollTo({left:left,behavior:'smooth'})}else mc.scrollLeft=left;S.calk={id:cid,k:ck}}}else S.calk=null;
- const old=document.querySelector('#csheet');if(old&&old.remove)old.remove();if(S.csearch&&S.role==='admin'&&!S.suivi&&S.auth==='ok'&&document.body&&document.body.insertAdjacentHTML){document.body.insertAdjacentHTML('beforeend',collSheet());if(S.cfocus){S.cfocus=false;const cq=document.querySelector('#cq');if(cq&&cq.focus)cq.focus()}}
+ const old=document.querySelector('#csheet');if(old&&old.remove)old.remove();if(S.csearch&&(S.role==='admin'||S.cmode==='mem')&&!S.suivi&&S.auth==='ok'&&document.body&&document.body.insertAdjacentHTML){document.body.insertAdjacentHTML('beforeend',collSheet());if(S.cfocus){S.cfocus=false;const cq=document.querySelector('#cq');if(cq&&cq.focus)cq.focus()}}
  const old2=document.querySelector('#csheet2');if(old2&&old2.remove)old2.remove();if(S.cs&&S.role==='membre'&&!S.suivi&&S.auth==='ok'&&!S.mdet&&S.members.length&&held().some(c=>c.id===S.cs)&&document.body&&document.body.insertAdjacentHTML)document.body.insertAdjacentHTML('beforeend',cardSheet(S.cs));
  syncH();
  const old5=document.querySelector('#csheet5');if(old5&&old5.remove)old5.remove();if(S.av&&S.role==='admin'&&!S.suivi&&S.auth==='ok'&&S.members.length&&(S.aview||'tableau')==='tableau'&&document.body&&document.body.insertAdjacentHTML)document.body.insertAdjacentHTML('beforeend',advSheet());
@@ -687,20 +689,20 @@ function pay(e){e.preventDefault();const f=new FormData(e.target),id=f.get('card
  else if(n>w.length)fail('payf','tours',`Il ne reste que ${tt(w.length)} à payer sur cette carte.`,v);
  else if(mode!=='Espèces'&&!ref)fail('payf','ref','Indiquez le Mobile Money ID : les 5 derniers chiffres de la transaction.',v);
  else if(ref&&S.payments.some(p=>p.ref.toLowerCase()===ref.toLowerCase()))fail('payf','ref','Ce Mobile Money ID existe déjà : vérifiez le numéro pour éviter un double encaissement.',v);
- else{const a=w[n-1],rec='REC-'+new Date().getFullYear()+'-'+String(S.seq++).padStart(4,'0'),pid=crypto.randomUUID(),mc=MB().cards[id].mcid,mid=S.gm;S.payments.push({id:pid,rec,g:S.gg,m:mid,mc,card:id,amount:a,mode,ref,status:'confirmé'});dbw(()=>ins('payments',{id:pid,receipt_no:rec,member_id:mid,member_card_id:mc,amount:a,tours:n,mode,mobile_money_id:ref||null}));log(GM().prenom,`Collecte de ${fmt(a)} (${tt(n)}) de ${nm(MB())} sur la ${cardLabel(id)} (${mode}), reçu ${rec}.`);S.cs=null;setMsg(`Paiement enregistré, reçu ${rec} : ${tt(n)}, ${fmt(a)}.`,true)}
+ else{const a=w[n-1],rec='REC-'+new Date().getFullYear()+'-'+String(S.seq++).padStart(4,'0'),pid=crypto.randomUUID(),mc=MB().cards[id].mcid,mid=S.gm;S.payments.push({id:pid,rec,g:S.gg,m:mid,mc,card:id,amount:a,mode,ref,status:'confirmé',at:new Date().toISOString()});dbw(()=>ins('payments',{id:pid,receipt_no:rec,member_id:mid,member_card_id:mc,amount:a,tours:n,mode,mobile_money_id:ref||null}));log(GM().prenom,`Collecte de ${fmt(a)} (${tt(n)}) de ${nm(MB())} sur la ${cardLabel(id)} (${mode}), reçu ${rec}.`);S.cs=null;setMsg(`Paiement enregistré, reçu ${rec} : ${tt(n)}, ${fmt(a)}.`,true)}
  render()}
 
 function decide(q,okk){const o=S.gm;S.gm=q.member;
   if(!okk){q.status='refusée';log('Admin',`Demande ${q.type} refusée.`)}
   else if(q.type==='avance'&&q.amount>netPool(q.t)-advMember(q.t)){S.gm=o;setMsg('Validation impossible : l’avance dépasse le montant versé disponible.');return false}
   else{q.status='approuvée';
-   if(q.type==='avance'){{const aid=crypto.randomUUID();S.adv.push({id:aid,m:q.member,amount:q.amount,rec:0,t:q.t});dbw(()=>ins('advances',{id:aid,member_id:q.member,amount:q.amount,granted_by:'Admin',type_id:TID[q.t]}))}log('Admin',`Avance de ${fmt(q.amount)} validée pour ${nm(MB())}.`)}
+   if(q.type==='avance'){{const aid=crypto.randomUUID();S.adv.push({id:aid,m:q.member,amount:q.amount,rec:0,t:q.t,at:new Date().toISOString()});dbw(()=>ins('advances',{id:aid,member_id:q.member,amount:q.amount,granted_by:'Admin',type_id:TID[q.t]}))}log('Admin',`Avance de ${fmt(q.amount)} validée pour ${nm(MB())}.`)}
    else if(q.type==='changement'){CARDS.forEach(c=>{const cc=MB().cards[c.id];if(q.sel[c.id]!==cardAt(c.id,TODAY)){if(q.sel[c.id]){cc.s=TODAY;cc.v=[{from:TODAY,t:1}];cc.stop=null;cc.mcid=crypto.randomUUID();const mcid=cc.mcid,mid=q.member,cid=c.id;dbw(()=>ins('member_cards',{id:mcid,member_id:mid,card_id:cid,start_date:isoOfDay(TODAY)}))}else{cc.v.push({from:TODAY+1,t:0});const mcid=cc.mcid;if(mcid)dbw(()=>upd('member_cards',{removed_from:isoOfDay(TODAY+1)},'id',mcid))}}});log('Admin',`Changement approuvé pour ${nm(MB())} : une carte ajoutée commence au jour 1.`)}
-   else{const k=stopCalc(q.card);MB().cards[q.card].stop=tcOf(q.card);{let left=k.ded;S.adv.filter(a=>a.m===q.member&&a.t===CN(q.card).type).forEach(a=>{const t=Math.min(left,a.amount-(a.rec||0));a.rec=(a.rec||0)+t;left-=t})}S.refunds.push({id:S.rid++,member:q.member,card:q.card,amount:k.refund,kept:k.ret,paid:false});log('Admin',`Arrêt de la ${CN(q.card).name} approuvé pour ${nm(MB())} : retenue ${fmt(k.ret)}, remboursement ${fmt(k.refund)}.`)}}
+   else{const k=stopCalc(q.card);MB().cards[q.card].stop=tcOf(q.card);{let left=k.ded;S.adv.filter(a=>a.m===q.member&&a.t===CN(q.card).type).forEach(a=>{const t=Math.min(left,a.amount-(a.rec||0));a.rec=(a.rec||0)+t;left-=t})}S.refunds.push({id:S.rid++,member:q.member,card:q.card,amount:k.refund,kept:k.ret,paid:false,at:new Date().toISOString()});log('Admin',`Arrêt de la ${CN(q.card).name} approuvé pour ${nm(MB())} : retenue ${fmt(k.ret)}, remboursement ${fmt(k.refund)}.`)}}
   S.gm=o;return true}
 
 document.addEventListener('click',e=>{
- const r=e.target.closest('[data-role]');if(r){S.role=r.dataset.role;S.cdet=null;S.mdet=null;S.csearch=false;S.cs=null;S.ac=false;S.ins=false;S.av=false;S.msg=null;S.err=null;S.cf=null;return render()}
+ const r=e.target.closest('[data-role]');if(r){if(r.dataset.role==='membre'&&S.members.length){S.csearch=true;S.cmode='mem';S.cq='';S.cm=null;S.cfocus=true;S.cs=null;S.ac=false;S.ins=false;S.av=false;S.msg=null;S.err=null;return render()}S.role=r.dataset.role;S.cdet=null;S.mdet=null;S.csearch=false;S.cs=null;S.ac=false;S.ins=false;S.av=false;S.msg=null;S.err=null;S.cf=null;return render()}
  const el=e.target.closest('[data-act]');if(!el)return;const act=el.dataset.act,id=el.dataset.id;
  if(act==='pickpc'){S.pc=id;document.querySelectorAll('.cpick').forEach(cp=>{cp.querySelector('input[name=card]').value=id;cp.querySelectorAll('button').forEach(b=>{const on=b.dataset.id===id;b.classList.toggle('main',on);b.setAttribute('aria-pressed',on)})});return}
  if(act==='tog'){const c=e.target;MB().draft[id]=(c&&c.type==='checkbox')?(c.checked?1:0):(MB().draft[id]?0:1)}
@@ -711,7 +713,7 @@ document.addEventListener('click',e=>{
  if(act==='logout'){sb.auth.signOut().then(()=>{S.auth='login';S.members=[];S.payments=[];S.gm=null;S.err=null;render()})}
  if(act==='aview'){S.aview=id;S.cdet=null}
  if(act==='cdet')S.cdet=id;
- if(act==='mopen'){if(S.suivi)S.mdet=id;else S.cs=id;S.mall=false}
+ if(act==='mopen'){if(S.suivi||!S.mcoll)S.mdet=id;else S.cs=id;S.mall=false}
  if(act==='cclose')S.cs=null;
  if(act==='hpick'){S.gm=id;S.mdet=null;S.cs=null;S.hq='';S.err=null;S.cf=null}
  if(act==='insopen'){S.ins=true;S.err=null}
@@ -729,7 +731,7 @@ document.addEventListener('click',e=>{
  if(act==='collgo'&&!collGo())return;
  if(act==='mtab'){S.tab=id;S.mall=false}
  if(act==='mall')S.mall=!S.mall;
- if(act==='cback')S.cdet=null;
+ if(act==='cback')S.cdet=null;if(act==='goback')goUp();
  if(act==='copylink'){const m=S.members.find(x=>x.id===id),l=linkOf(m);log('Admin',`Lien de suivi copié pour ${nm(m)}.`);const done=()=>{setMsg(`Lien copié pour ${nm(m)}. N’oubliez pas de lui envoyer son identifiant ${m.idn}.`,true);render()},bad=()=>{setMsg(`Copiez ce lien et envoyez-le à ${nm(m)} avec son identifiant ${m.idn} : ${l}`);render()};try{navigator.clipboard.writeText(l).then(done,bad)}catch(e){bad()}}
  if(act==='sentwa'){log('Admin',`Lien de suivi envoyé par WhatsApp à ${nm(S.members.find(x=>x.id===id))}.`)}
  if(act==='askstop')S.cfs=true;
@@ -740,19 +742,103 @@ document.addEventListener('click',e=>{
  if(act==='gocoll'){S.aview='collecte';S.pc=id;S.cdet=null}
  if(act==='askrev')S.cf=id;
  if(act==='keep')S.cf=null;
- if(act==='rev'){S.cf=null;const p=S.payments.find(x=>x.id==id),o=S.gm;S.gm=p.m;let s=0;const np=poolOf(p.card)-p.amount,bad=np!==0&&!Array.from({length:31*maxC(p.card)},(_,i)=>s+=dueOf(p.card,i+1)).includes(np);S.gm=o;
+ if(act==='rev'){S.cf=null;const p=S.payments.find(x=>x.id==id),o=S.gm;S.gm=p.m;let s=0;const np=poolOf(p.card)-p.amount,bad=np!==0&&!Array.from({length:LEN(p.card)*maxC(p.card)},(_,i)=>s+=dueOf(p.card,i+1)).includes(np);S.gm=o;
   if(bad){setMsg('Annulation impossible : le solde de la carte ne correspondrait plus à des jours entiers. Annulez d’abord les paiements plus récents.');return render()}
-  p.status='annulé';const rid=crypto.randomUUID(),rrec='ANN-'+p.rec.slice(4)+'-'+rid.slice(0,4);S.payments.push({id:rid,rec:rrec,g:p.g,m:p.m,mc:p.mc,card:p.card,amount:-p.amount,mode:p.mode,ref:'',status:'confirmé'});dbw(async()=>{await upd('payments',{status:'annulé'},'id',p.id);await ins('payments',{id:rid,receipt_no:rrec,member_id:p.m,member_card_id:p.mc,amount:-p.amount,mode:p.mode,reverses_payment_id:p.id})});log(GM().prenom,`Annulation du reçu ${p.rec} par écriture inverse.`);setMsg('Paiement annulé par écriture inverse.',true)}
+  p.status='annulé';const rid=crypto.randomUUID(),rrec='ANN-'+p.rec.slice(4)+'-'+rid.slice(0,4);S.payments.push({id:rid,rec:rrec,g:p.g,m:p.m,mc:p.mc,card:p.card,amount:-p.amount,mode:p.mode,ref:'',status:'confirmé',at:new Date().toISOString()});dbw(async()=>{await upd('payments',{status:'annulé'},'id',p.id);await ins('payments',{id:rid,receipt_no:rrec,member_id:p.m,member_card_id:p.mc,amount:-p.amount,mode:p.mode,reverses_payment_id:p.id})});log(GM().prenom,`Annulation du reçu ${p.rec} par écriture inverse.`);setMsg('Paiement annulé par écriture inverse.',true)}
  if(act==='ok'||act==='no'){const q=S.requests.find(x=>x.id==id);if(decide(q,act==='ok'))setMsg('Décision enregistrée.',true)}
  if(act==='mgr'){S.mgrOn=!S.mgrOn;S.gg=S.mgrOn&&S.managers[0]?S.managers[0].id:'admin';log('Admin',S.mgrOn?'Gestionnaires activés.':'Gestionnaires désactivés.');setMsg(S.mgrOn?'Gestionnaires activés. Créez-en un ou choisissez-en un dans la barre.':'Gestionnaires désactivés. Vous gérez seul la plateforme.',true)}
  if(act==='payref'){S.refunds.find(x=>x.id==id).paid=true;dbw(()=>upd('refunds',{paid:true},'id',id));log('Admin','Remboursement payé.')}
- render();if(typeof window!=='undefined'&&window.scrollTo&&['cdet','cback','gocoll','aview','mopen','mback','collgo','cdetail'].includes(act)&&!(act==='mopen'&&!S.suivi))window.scrollTo(0,0)});
+ render();if(typeof window!=='undefined'&&window.scrollTo&&['cdet','cback','goback','gocoll','aview','mopen','mback','collgo','cdetail'].includes(act)&&!(act==='mopen'&&!S.suivi&&S.mcoll))window.scrollTo(0,0)});
 function updTot(){const tot=document.querySelector('#tot'),f=document.querySelector('#payf');if(!tot||!f||!f.elements)return;tot.innerHTML=totHtml(f.elements.card.value,parseInt(f.elements.tours.value,10))}
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.name==='tours')updTot();if(t&&t.id==='q'){S.q=t.value;updRes()}if(t&&t.id==='cq'){S.cq=t.value;S.cm=null;updC()}if(t&&t.id==='hq'){S.hq=t.value;updH()}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='hq'){e.preventDefault();const r=found(S.hq||'');if(r.length===1){S.gm=r[0].id;S.mdet=null;S.hq='';render()}return}if(!S.csearch&&!S.cs&&!S.ac&&!S.ins&&!S.av)return;if(e.key==='Escape'){S.csearch=false;S.cs=null;S.ac=false;S.ins=false;S.av=false;render();return}if(e.key==='Enter'&&e.target&&e.target.id==='cq'){e.preventDefault();const r=found(S.cq||'');if(!S.cm&&r.length===1)S.cm=r[0].id;if(collGo())render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='hq'){e.preventDefault();const r=found(S.hq||'');if(r.length===1){S.gm=r[0].id;S.mdet=null;S.hq='';render()}return}if(!S.csearch&&!S.cs&&!S.ac&&!S.ins&&!S.av&&!S.sp&&!S.sh)return;if(e.key==='Escape'){S.csearch=false;S.cs=null;S.ac=false;S.ins=false;S.av=false;S.sp=false;S.spf=false;S.sh=false;render();return}if(e.key==='Enter'&&e.target&&e.target.id==='cq'){e.preventDefault();const r=found(S.cq||'');if(!S.cm&&r.length===1)S.cm=r[0].id;if(collGo())render()}});
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='atype'){S.at=t.value;S.err=null;render();return}if(t&&t.name==='card'){S.pc=t.value;document.querySelectorAll('select[name=card]').forEach(x=>{x.value=S.pc});updTot()}});
 document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='dd')S.dd=e.target.open},true);
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('hashchange',()=>{const p=S.suivi;route();if(p!==S.suivi)boot()});
+/* Retour : flèche ‹ et touche retour du téléphone */
+function detOK(){try{return !!(S.mdet&&held().some(c=>c.id===S.mdet))}catch(e){return false}}
+function sheetOpen(){return typeof document!=='undefined'&&!!document.querySelector('.m-ov')}
+function backRow(){return '<div class="dtop"><button type="button" class="ib" data-act="goback" aria-label="Retour au tableau de bord">‹</button><b>Espace membre</b><span></span></div>'}
+function goUp(){
+ if(sheetOpen()){S.csearch=false;S.cs=null;S.ac=false;S.ins=false;S.av=false;S.sp=false;S.spf=false;S.sh=false;S.err=null;S.cf=null;return true}
+ if(S.suivi){if(S.suivi!=='ask'&&detOK()){S.mdet=null;S.mall=false;return true}return false}
+ if(S.auth!=='ok')return false;
+ if(S.role==='membre'){if(detOK()){S.mdet=null;S.mall=false;return true}S.role='admin';S.cdet=null;S.mdet=null;S.msg=null;S.err=null;return true}
+ if(S.role==='gestionnaire'){S.role='admin';return true}
+ if(S.cdet){S.cdet=null;return true}
+ if(!S.mgrOn&&(S.aview||'tableau')!=='tableau'){S.aview='tableau';return true}
+ return false}
+function navDepth(){
+ let d=0;
+ if(S.suivi){if(S.suivi!=='ask'&&detOK())d=1}
+ else if(S.auth==='ok'){
+  if(S.role==='membre')d=1+(detOK()?1:0);
+  else if(S.role==='gestionnaire'&&S.mgrOn)d=1;
+  else d=(S.cdet?1:0)+((!S.mgrOn&&(S.aview||'tableau')!=='tableau')?1:0);
+  if(sheetOpen())d++}
+ return d}
+let hDepth=0,hSkip=0;
+function syncHist(){
+ try{
+  if(typeof history==='undefined'||!history.pushState)return;
+  const d=navDepth();
+  while(hDepth<d){history.pushState({carnet:++hDepth},'')}
+  if(hDepth>d){const n=hDepth-d;hDepth=d;hSkip++;history.go(-n)}
+ }catch(e){}}
+
+/* Arrêter la tontine : cartes à cocher, bénéfice à soustraire */
+function stopList(){return held(S.spt).filter(c=>MB().cards[c.id].stop===null)}
+function stopCalcAll(list){let rem=advMember(S.spt);const o={};list.forEach(c=>{const v=poolOf(c.id),ben=retBase(c.id),ret=Math.min(ben,v),ded=Math.max(0,Math.min(rem,v-ret));rem-=ded;o[c.id]={v,ben,ret,ded,refund:v-ret-ded}});return o}
+function stopInner(){
+ const m=MB(),T=S.spt,list=stopList(),sel=list.filter(c=>S.sps[c.id]),calc=stopCalcAll(sel),
+  sum=k=>sel.reduce((a,c)=>a+calc[c.id][k],0),koti=T==='Koti';
+ const rows=list.length?list.map(c=>{const v=poolOf(c.id),ben=Math.min(retBase(c.id),v);return `<label class="chk ${S.sps[c.id]?'sel':''}"><input type="checkbox" data-act="stoptog" data-id="${c.id}" ${S.sps[c.id]?'checked':''}><span><b>${esc(c.name)}</b><small>Versé ${fmt(v)}${koti?` · Bénéfice à soustraire ${fmt(ben)}`:' · Aucun bénéfice à soustraire'}</small></span></label>`}).join(''):'<p class="empty">Aucune carte active à arrêter.</p>';
+ const res=sel.length?`<div class="grid"><div class="stat"><b>${fmt(sum('v'))}</b><span>Versé</span></div><div class="stat"><b>${fmt(sum('ret'))}</b><span>Bénéfice soustrait</span></div><div class="stat"><b>${fmt(sum('ded'))}</b><span>Avances déduites</span></div><div class="stat"><b>${fmt(sum('refund'))}</b><span>Remboursable</span></div></div>`:'<p class="sub" style="margin:0">Cochez les cartes à arrêter.</p>';
+ const act=S.spf?`<div class="cf"><b>Arrêter ${sel.length} carte${sel.length>1?'s':''} ${esc(T)} de ${esc(nm(m))} ? Un remboursement de ${fmt(sum('refund'))} sera à payer. Cette action ne peut pas être annulée.</b><button type="button" class="btn warn" data-act="stopdo">Confirmer l’arrêt</button><button type="button" class="btn" data-act="stopback">Garder les cartes</button></div>`:`<button type="button" class="btn warn" data-act="stopask" ${sel.length?'':'disabled'}>Arrêter ${sel.length>1?'les '+sel.length+' cartes':'la carte'}</button>`;
+ return `<div class="m-sh"><h2 id="spt">Arrêter la tontine ${esc(T)}</h2><button type="button" class="ib" data-act="stopclose" aria-label="Fermer">×</button></div><p class="sub" style="margin:0"><b>${esc(nm(m))}</b>. ${koti?'Le bénéfice de l’organisateur de chaque carte est soustrait de ce qui a été versé.':'Aucune retenue sur les cartes Foyer.'} Les avances ${esc(T)} non remboursées sont aussi déduites.</p><div class="cards" style="display:grid;gap:8px">${rows}</div>${res}${act}`}
+function stopSheet(){return `<div id="csheet6" class="m-ov"><div class="m-bd" data-act="stopclose"></div><div class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="spt">${stopInner()}</div></div>`}
+function updStop(){const sh=document.querySelector('#csheet6 .m-sheet');if(!sh)return render();const y=sh.scrollTop;sh.innerHTML=stopInner();sh.scrollTop=y}
+function syncStop(){
+ const old=document.querySelector('#csheet6');if(old)old.remove();
+ const ok=S.sp&&S.role==='membre'&&!S.suivi&&S.auth==='ok'&&!S.mdet&&S.members.length&&stopList().length;
+ if(!ok){S.sp=false;S.spf=false;return}
+ document.body.insertAdjacentHTML('beforeend',stopSheet())}
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('click',e=>{
+ const el=e.target.closest&&e.target.closest('[data-act^="stop"]');if(!el)return;const act=el.dataset.act;
+ if(!['stopopen','stoptog','stopask','stopback','stopdo','stopclose'].includes(act))return;
+ e.stopPropagation();
+ if(act==='stopopen'){S.sp=true;S.spt=el.dataset.id;S.sps={};S.spf=false;return render()}
+ if(act==='stopclose'){S.sp=false;S.spf=false;return render()}
+ if(act==='stoptog'){S.sps[el.dataset.id]=!!e.target.checked;S.spf=false;return updStop()}
+ if(act==='stopask'){if(stopList().some(c=>S.sps[c.id]))S.spf=true;return updStop()}
+ if(act==='stopback'){S.spf=false;return updStop()}
+ if(act==='stopdo'){const sel=stopList().filter(c=>S.sps[c.id]);if(!sel.length)return;let tot=0;sel.forEach(c=>{tot+=stopCard(S.gm,c.id).refund});S.sp=false;S.spf=false;S.sps={};setMsg(`${sel.length>1?sel.length+' cartes arrêtées':'Carte arrêtée'}. Un remboursement de ${fmt(tot)} est à payer.`,true);render();if(window.scrollTo)window.scrollTo(0,0)}
+},true);
+
+/* Copier l'identifiant et le lien de suivi (message WhatsApp) */
+function shareMsg(m){return `Bonjour ${m.prenom}, pour suivre vos tontines, ouvrez ce lien : ${linkOf(m)}\nPuis saisissez votre identifiant : ${m.idn}`}
+function copyBtn(){return `<button type="button" class="m-eye m-copy" data-act="sharemsg" aria-label="Copier l’identifiant et le lien de suivi"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg></button>`}
+function shareSheet(){const m=MB();return `<div id="csheet7" class="m-ov"><div class="m-bd" data-act="shareclose"></div><div class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="sht"><div class="m-sh"><h2 id="sht">Message pour ${esc(m.prenom)}</h2><button type="button" class="ib" data-act="shareclose" aria-label="Fermer">×</button></div><p class="sub" style="margin:0">Identifiant et lien de suivi, prêts à être envoyés à ${esc(nm(m))}.</p><textarea id="shmsg" readonly rows="5" aria-label="Message à envoyer" style="width:100%;font:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--tint);color:var(--ink);resize:none">${esc(shareMsg(m))}</textarea><button type="button" class="btn main" data-act="sharecopy">Copier le message</button><a class="btn" href="${waLink(m)}" target="_blank" rel="noopener" data-act="sentwa" data-id="${m.id}">Envoyer par WhatsApp</a><p id="shok" class="sub" role="status" style="margin:0"></p></div></div>`}
+function doShareCopy(){const ta=document.querySelector('#shmsg'),m=MB(),txt=shareMsg(m),ok=()=>{const o=document.querySelector('#shok');if(o)o.textContent='Message copié. Collez-le dans WhatsApp.';const b=document.querySelector('[data-act=sharecopy]');if(b)b.textContent='Copié ✓';log('Admin',`Message de suivi copié pour ${nm(m)}.`)},bad=()=>{if(ta){ta.focus();ta.select();try{if(document.execCommand('copy')){ok();return}}catch(e){}}const o=document.querySelector('#shok');if(o)o.textContent='Copie automatique impossible : le texte est sélectionné, copiez-le à la main.'};try{navigator.clipboard.writeText(txt).then(ok,bad)}catch(e){bad()}}
+function syncShare(){const old=document.querySelector('#csheet7');if(old)old.remove();const ok=S.sh&&S.role==='membre'&&!S.suivi&&S.auth==='ok'&&!S.mdet&&S.members.length;if(!ok){S.sh=false;return}document.body.insertAdjacentHTML('beforeend',shareSheet())}
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('click',e=>{
+ const el=e.target.closest&&e.target.closest('[data-act^="share"]');if(!el)return;const act=el.dataset.act;
+ if(!['sharemsg','sharecopy','shareclose'].includes(act))return;
+ e.stopPropagation();
+ if(act==='sharemsg'){S.sh=true;return render()}
+ if(act==='shareclose'){S.sh=false;return render()}
+ if(act==='sharecopy')doShareCopy()},true);
+
+/* Dates des historiques */
+function dtOf(at){if(!at)return '';try{const d=new Date(at);if(isNaN(d))return '';return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric',timeZone:'Africa/Porto-Novo'})}catch(e){return ''}}
+{const _r=render;render=function(){_r.apply(this,arguments);syncStop();syncShare();syncHist()}}
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('popstate',e=>{
+ if(hSkip>0){hSkip--;return}
+ const n=(e.state&&e.state.carnet)||0;
+ if(n>=hDepth)return;
+ for(let i=hDepth-n;i>0;i--)if(!goUp())break;
+ hDepth=n;render();if(window.scrollTo)window.scrollTo(0,0)});
+
 boot();
 </script>
 </body>
