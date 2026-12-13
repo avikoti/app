@@ -384,7 +384,7 @@ const WEEK_TOURS=53,isW=k=>!!(CN(k)&&CN(k).freq==='semaine'),STEP=k=>isW(k)?7:1,
 const tourAt=(id,day)=>Math.floor((day-MB().cards[id].s)/STEP(id))+1,dayOfTour=(id,d)=>MB().cards[id].s+(d-1)*STEP(id);
 let KEY={};
 const cyOf=(m,k)=>(m&&m.cards[k]&&m.cards[k].cycles)||(m&&m.cycles)||null;
-const cardLabelM=(m,k)=>{const b=CN(k);if(!b)return String(k);const cy=cyOf(m,k);return b.name+(b.type==='Koti'&&cy?' · '+cy+' mois':'')+((m&&m.cards[k]&&m.cards[k].lettre)?' · Lot '+m.cards[k].lettre:'')};
+const cardLabelM=(m,k)=>{const b=CN(k);if(!b)return String(k);const cy=cyOf(m,k);return b.name+(b.type==='Koti'&&cy?' · '+cy+' mois':'')+((m&&m.cards[k]&&m.cards[k].lettre)?' · '+String.fromCodePoint(0x24B6+m.cards[k].lettre.charCodeAt(0)-65):'')};
 const START=Date.UTC(2026,0,1);
 const todayUTC=()=>{const n=new Date();return Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())};
 const dayOfISO=s=>{const[y,m,d]=String(s).slice(0,10).split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-START)/864e5)+1};
