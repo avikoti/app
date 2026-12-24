@@ -377,7 +377,7 @@ const TID={Koti:'tontine','Foyer':'adogbe'};
 let TYPES=['Koti','Foyer'],CARDS=[];
 const BASE=k=>String(k).split('#')[0];
 const LETTRES={a50:'ABCDEFGHIJK'.split('')};
-const takenLets=cid=>{const t=new Set();S.members.forEach(m=>Object.keys(m.cards).forEach(k=>{const c=m.cards[k];if(BASE(k)===cid&&c.lettre&&c.stop===null&&c.v.length&&c.v[c.v.length-1].t>0)t.add(c.lettre)}));return t};
+const takenLets=cid=>new Set();
 const letPick=(cid,hid)=>{const T=takenLets(cid);return `<div class="lw" data-for="${cid}"${hid?' hidden':''}><span class="lh">Lettre du lot</span><div class="lets" role="radiogroup" aria-label="Lettre du lot">${LETTRES[cid].map(x=>T.has(x)?`<span class="let off" title="Déjà prise">${x}</span>`:`<label class="let"><input type="radio" name="lettre_${cid}" value="${x}"><span>${x}</span></label>`).join('')}</div></div>`};
 const CN=k=>CARDS.find(c=>c.id===BASE(k));
 const WEEK_TOURS=53,isW=k=>!!(CN(k)&&CN(k).freq==='semaine'),STEP=k=>isW(k)?7:1,LEN=k=>isW(k)?WEEK_TOURS:31;
@@ -417,12 +417,13 @@ const curTours=(m,id)=>{const v=[...m.cards[id].v].reverse().find(x=>x.from<=TOD
 function applyCards(m,rows){const cnt={};rows.forEach(r=>{if(!m.cards[r.card_id])return;cnt[r.card_id]=(cnt[r.card_id]||0)+1;const key=cnt[r.card_id]===1?r.card_id:r.card_id+'#'+cnt[r.card_id];let cc=m.cards[key];if(!cc){cc={s:1,v:[{from:1,t:0}],stop:null};m.cards[key]=cc}const s0=dayOfISO(r.start_date);cc.s=s0;cc.mcid=r.id;cc.cycles=r.cycles||null;cc.lettre=r.lettre||null;cc.v=[{from:1,t:0},{from:s0,t:1}];if(r.removed_from)cc.v.push({from:dayOfISO(r.removed_from),t:0});cc.stop=r.stop_day==null?null:r.stop_day;KEY[r.id]=key});m.draft=Object.fromEntries(CARDS.map(c=>[c.id,curTours(m,c.id)]))}
 async function loadCatalog(){const[ty,cd]=await Promise.all([sb.from('card_types').select('*'),sb.from('cards').select('*')]);chk(ty);chk(cd);TNAME={tontine:'Koti',adogbe:'Foyer'};TYPES=['tontine','adogbe'].filter(i=>TNAME[i]).map(i=>TNAME[i]);CARDS=cd.data.filter(c=>c.active).sort((a,b)=>TYPES.indexOf(TNAME[a.type_id])-TYPES.indexOf(TNAME[b.type_id])||a.value-b.value).map(c=>({id:c.id,name:c.name,v:c.value,type:TNAME[c.type_id],freq:c.frequency==='semaine'?'semaine':'jour'}))}
 async function loadAll(){TODAY=Math.round((todayUTC()-START)/864e5)+1;await loadCatalog();
- const q=t=>sb.from(t).select('*'),R=await Promise.all([q('members').order('created_at'),q('member_types'),q('member_cards').order('created_at'),q('payments').order('created_at'),q('advances').order('created_at'),q('refunds').order('created_at'),sb.from('audit_log').select('*').order('id',{ascending:false}).limit(50)]);
- R.forEach(chk);KEY={};const[me,mt,mc,pa,ad,rf,au]=R.map(r=>r.data);
+ const q=t=>sb.from(t).select('*'),R=await Promise.all([q('members').order('created_at'),q('member_types'),q('member_cards').order('created_at'),q('payments').order('created_at'),q('advances').order('created_at'),q('refunds').order('created_at'),sb.from('audit_log').select('*').order('id',{ascending:false}).limit(50),q('advance_repayments').order('created_at')]);
+ R.forEach(chk);KEY={};const[me,mt,mc,pa,ad,rf,au,rp]=R.map(r=>r.data);
  S.members=me.map(r=>{const m=mkMember(r.id,r.nom,r.prenom,r.tel,r.quartier,{},'admin',r.idn,mt.filter(x=>x.member_id===r.id).map(x=>TNAME[x.type_id]));applyCards(m,mc.filter(x=>x.member_id===r.id));m.cycles=((mt.find(x=>x.member_id===r.id&&x.type_id==='tontine')||{}).cycles)||null;m.mat=r.matricule||null;return m});
  S.members.forEach((m,i)=>{if(!m.mat)m.mat=i+1});
  S.payments=pa.map(p=>({id:p.id,rec:p.receipt_no,g:'admin',m:p.member_id,mc:p.member_card_id,card:KEY[p.member_card_id],amount:p.amount,mode:p.mode,ref:p.mobile_money_id||'',status:p.status,at:p.created_at}));
  S.adv=ad.map(a=>({id:a.id,m:a.member_id,amount:a.amount,rec:a.recovered,at:a.created_at,t:TNAME[a.type_id]||'Koti'}));
+ S.repay=(rp||[]).map(r=>({id:r.id,m:r.member_id,amount:r.amount,at:r.created_at,t:TNAME[r.type_id]||'Koti'}));
  S.refunds=rf.map(r=>({id:r.id,member:r.member_id,card:KEY[r.member_card_id],mc:r.member_card_id,amount:r.amount,kept:r.kept,paid:r.paid,at:r.created_at}));
  S.audit=au.map(a=>({who:a.who,txt:a.txt,at:a.created_at}));
  S.seq=pa.reduce((mx,p)=>{const x=String(p.receipt_no).match(/^REC-\d+-(\d+)$/);return x?Math.max(mx,parseInt(x[1],10)):mx},0)+1;
@@ -445,8 +446,8 @@ async function login(e){e.preventDefault();const f=new FormData(e.target),user=S
  if(error){fail('loginf','password','Nom d’utilisateur ou code incorrect.',{user});return render()}
  S.err=null;await enter(data.session)}
 function fromTracking(d){const mb=d.membre,m=mkMember(mb.idn,mb.nom,mb.prenom,'',mb.quartier,{},null,mb.idn,(d.types||[]).map(t=>TNAME[t]||t));
- m.cycles=mb.cycles||null;KEY={};applyCards(m,(d.cartes||[]).map(c=>({id:c.id,card_id:c.carte,start_date:c.debut,stop_day:c.arret_jour,removed_from:c.retiree_le,cycles:c.cycles})));
- S.payments=(d.paiements||[]).map(p=>({id:p.recu,rec:p.recu,m:mb.idn,mc:p.carte_membre,card:KEY[p.carte_membre],amount:p.montant,mode:p.mode,ref:'',status:p.statut,at:p.date}));S.adv=(d.avances||[]).map((a,i)=>({id:'adv'+i,m:mb.idn,amount:a.montant,rec:0,at:a.date,t:TNAME[a.type]||'Koti'}));S.refunds=[];return m}
+ m.cycles=mb.cycles||null;KEY={};applyCards(m,(d.cartes||[]).map(c=>({id:c.id,card_id:c.carte,start_date:c.debut,stop_day:c.arret_jour,removed_from:c.retiree_le,cycles:c.cycles,lettre:c.lettre})));
+ S.payments=(d.paiements||[]).map(p=>({id:p.recu,rec:p.recu,m:mb.idn,mc:p.carte_membre,card:KEY[p.carte_membre],amount:p.montant,mode:p.mode,ref:'',status:p.statut,at:p.date}));S.adv=(d.avances||[]).map((a,i)=>({id:'adv'+i,m:mb.idn,amount:a.montant,rec:a.recupere||0,at:a.date,t:TNAME[a.type]||'Koti'}));S.repay=(d.remboursements_avance||[]).map((r,i)=>({id:'rp'+i,m:mb.idn,amount:r.montant,at:r.date,t:TNAME[r.type]||'Koti'}));S.refunds=(d.remboursements||[]).map((r,i)=>({id:'rf'+i,member:mb.idn,card:KEY[r.carte_membre],mc:r.carte_membre,amount:r.montant,kept:r.retenue,paid:r.paye,at:r.date}));return m}
 const log=(who,txt)=>{S.audit.unshift({who,txt,at:new Date().toISOString()});if(S.auth==='ok'&&!S.suivi)dbw(()=>ins('audit_log',{who,txt}))};
 const MB=()=>S.members.find(m=>m.id===S.gm);
 const nm=m=>m.prenom+' '+m.nom;
@@ -464,7 +465,7 @@ const tabT=l=>l.includes(S.tab)?S.tab:l[0];
 const mTabs=(l,T)=>`<div class="m-tabs" role="tablist" aria-label="Type de tontine">${l.map(t=>`<button type="button" role="tab" class="m-tab ${t===T?'m-on':''}" aria-selected="${t===T}" data-act="mtab" data-id="${t}">${t}</button>`).join('')}</div>`;
 const poolOf=id=>S.payments.filter(p=>p.m===S.gm&&p.card===id).reduce((s,p)=>s+p.amount,0);
 const pool=t=>S.payments.filter(p=>p.m===S.gm&&(!t||(CN(p.card)||{}).type===t)).reduce((s,p)=>s+p.amount,0);
-const advTotal=t=>S.adv.filter(a=>!t||a.t===t).reduce((s,a)=>s+a.amount,0);
+const advTotal=t=>S.adv.filter(a=>!t||a.t===t).reduce((s,a)=>s+a.amount-(a.rec||0),0);
 const advMember=t=>S.adv.filter(a=>a.m===S.gm&&(!t||a.t===t)).reduce((s,a)=>s+a.amount-(a.rec||0),0);
 function rows(id){let p=poolOf(id);const t0=tcOf(id);return Array.from({length:LEN(id)},(_,i)=>{const d=i+1,due=dueOf(id,d),paid=p>=due?due:0;p-=paid;
  const st=due===0?'susp':paid>=due?'paid':d<t0?'late':d===t0?'due':'future';return{d,due,paid,st}})}
@@ -477,7 +478,7 @@ const isKoti=id=>!!(CN(id)&&CN(id).type==='Koti');
  const benef=id=>{if(!isKoti(id))return 0;const k=keptOf(id);return k!==null?k:CN(id).v*cyStat(id).done};
 const benefOf=t=>held(t).reduce((s,c)=>s+benef(c.id),0);
 const netPool=t=>Math.max(0,pool(t)-benefOf(t));
-const advOf=t=>S.adv.filter(a=>a.m===S.gm&&a.t===t).reduce((s,a)=>s+a.amount,0);
+const advOf=t=>S.adv.filter(a=>a.m===S.gm&&a.t===t).reduce((s,a)=>s+a.amount-(a.rec||0),0);
 const spDef=id=>isKoti(id)?(cyOf(MB(),id)||1):0,spMax=id=>isKoti(id)?(cyOf(MB(),id)||12):0,spNb=id=>(S.spn&&S.spn[id]!==undefined)?S.spn[id]:spDef(id);
 const retBase=id=>{if(!isKoti(id))return 0;const k=keptOf(id);return k!==null?k:CN(id).v*spNb(id)};
 function stopCalc(id){const v=poolOf(id),ret=Math.min(retBase(id),v),ded=Math.min(advMember(CN(id).type),v-ret);return{v,ret,ded,refund:v-ret-ded}}
@@ -524,7 +525,7 @@ function cyc(id){const c=MB().cards[id],tc=tcOf(id),mx=maxC(id);let p=poolOf(id)
  return{k,mx,t,R,s:c.s,paid:R.reduce((a,r)=>a+r.paid,0),full:R.reduce((a,r)=>a+r.due,0),owed:R.filter(r=>r.d<=t).reduce((a,r)=>a+r.due-r.paid,0),left:R.filter(r=>r.due>r.paid).length,end:c.s+(L*k-1)*STEP(id)}}
 const mPays=(list,n)=>list.length?list.slice(0,n).map(p=>`<div class="tx"><span class="ti">${p.amount<0?'↗':'↙'}</span><div><b>${esc(cardLabel(p.card))}</b><small>${esc(p.mode)}, ${esc(p.rec)}</small></div><span class="ta ${p.amount<0?'neg':''}">${p.amount<0?'':'+'}${mAmt(p.amount)}</span></div>`).join(''):'<div class="m-empty"><b>Aucun paiement</b><p>Les paiements s’afficheront ici dès le premier versement.</p></div>';
 const stampOf=at=>{let v=Date.parse(at);if(isNaN(v))v=Date.now();const d=new Date(v+36e5),z=n=>String(n).padStart(2,'0');return z(d.getUTCDate())+z(d.getUTCMonth()+1)+'-'+z(d.getUTCHours())+z(d.getUTCMinutes())};
-const mFeed=(T,n)=>{const g=S.gm,tm=x=>{const v=Date.parse(x.at);return isNaN(v)?Date.now():v},L=[];S.payments.filter(p=>p.m===g&&(CN(p.card)||{}).type===T).forEach((p,i)=>L.push({k:'p',x:p,t:tm(p),i}));S.adv.filter(a=>a.m===g&&a.t===T).forEach((a,i)=>L.push({k:'a',x:a,t:tm(a),i:i+.5}));S.refunds.filter(r=>r.member===g&&(CN(r.card)||{}).type===T).forEach((r,i)=>L.push({k:'r',x:r,t:tm(r),i:i+.7}));L.sort((a,b)=>b.t-a.t||b.i-a.i);const out=L.map(o=>o.k==='p'?mPays([o.x],1):o.k==='a'?`<div class="tx"><span class="ti">↗</span><div><b>Avance</b><small>${esc(T)}, AV-${stampOf(o.x.at)}${o.x.rec?' · remboursé '+fmt(o.x.rec):''}</small></div><span class="ta neg">${mAmt(-o.x.amount)}</span></div>`:`<div class="tx"><span class="ti">↗</span><div><b>${esc(cardLabel(o.x.card))}</b><small>Remboursement ${o.x.paid?'payé':'à payer'}</small></div><span class="ta neg">${mAmt(-o.x.amount)}</span></div>`);return{n:L.length,h:out.length?out.slice(0,n).join(''):mPays([],1)}};
+const mFeed=(T,n)=>{const g=S.gm,tm=x=>{const v=Date.parse(x.at);return isNaN(v)?Date.now():v},L=[];S.payments.filter(p=>p.m===g&&(CN(p.card)||{}).type===T).forEach((p,i)=>L.push({k:'p',x:p,t:tm(p),i}));S.adv.filter(a=>a.m===g&&a.t===T).forEach((a,i)=>L.push({k:'a',x:a,t:tm(a),i:i+.5}));S.refunds.filter(r=>r.member===g&&(CN(r.card)||{}).type===T).forEach((r,i)=>L.push({k:'r',x:r,t:tm(r),i:i+.7}));(S.repay||[]).filter(r=>r.m===g&&r.t===T).forEach((r,i)=>L.push({k:'q',x:r,t:tm(r),i:i+.9}));L.sort((a,b)=>b.t-a.t||b.i-a.i);const out=L.map(o=>o.k==='p'?mPays([o.x],1):o.k==='q'?`<div class="tx"><span class="ti">↙</span><div><b>Remboursement d’avance</b><small>${esc(T)}, RA-${stampOf(o.x.at)}</small></div><span class="ta">${mAmt(o.x.amount)}</span></div>`:o.k==='a'?`<div class="tx"><span class="ti">↗</span><div><b>Avance</b><small>${esc(T)}, AV-${stampOf(o.x.at)}</small></div><span class="ta neg">${mAmt(-o.x.amount)}</span></div>`:`<div class="tx"><span class="ti">↗</span><div><b>${esc(cardLabel(o.x.card))}</b><small>Remboursement ${o.x.paid?'payé':'à payer'}</small></div><span class="ta neg">${mAmt(-o.x.amount)}</span></div>`);return{n:L.length,h:out.length?out.slice(0,n).join(''):mPays([],1)}};
 function mHome(ro){const m=MB(),types=m.types.filter(t=>t==='Koti'||t==='Foyer'),T=tabT(types.length?types:['Koti']),hs=held(T),cs=hs.map(c=>({c,y:cyc(c.id)})),tot=netPool(T),adv=advOf(T),res=tot-adv,col=AV[m.id.charCodeAt(m.id.length-1)%AV.length],pays=S.payments.filter(p=>p.m===S.gm&&(CN(p.card)||{}).type===T).slice().reverse();
  const top=ro?`<div class="m-top"><div class="m-av" style="background:${col}" aria-hidden="true">${esc((m.prenom[0]+m.nom[0]).toUpperCase())}</div><div><b>${esc(nm(m))}</b><small>Identifiant ${esc(m.idn)}</small></div></div>`:'';
  return `${top}<div class="m-hero">${ro?'':copyBtn()}<span class="m-l">Total versé ${mEye()}</span><b class="m-big">${mAmt(tot)}</b><div class="m-two"><div><small>Avance</small><b>${mAmt(adv)}</b></div><div><small>Reste</small><b>${mAmt(res)}</b></div></div>${ro?'':`<div class="m-btns"><button type="button" class="m-stopbtn" data-act="advmember">Avances</button><button type="button" class="m-stopbtn" data-act="stopopen" data-id="${T}" ${hs.some(c=>MB().cards[c.id].stop===null)?'':'disabled'}>Arrêter la tontine</button></div>`}</div>
@@ -716,7 +717,7 @@ function repayAdv(e){e.preventDefault();const f=new FormData(e.target),nraw=Stri
  else if(!Number.isInteger(a)||a<=0)fail('repf','a','Saisissez un montant entier supérieur à 0.',v);
  else if(rest<=0)fail('repf','a','Aucune avance à rembourser sur ce type.',v);
  else if(a>rest)fail('repf','a',`Le montant dépasse ce qui reste à rembourser : ${fmt(rest)} au plus.`,v);
- else{let left=a;const ups=[];S.adv.filter(x=>x.m===S.gm&&x.t===t).sort((x,y)=>String(x.at).localeCompare(String(y.at))).forEach(x=>{const k=Math.min(left,x.amount-(x.rec||0));if(k>0){x.rec=(x.rec||0)+k;left-=k;ups.push([x.id,x.rec])}});dbw(async()=>{for(const[id,r] of ups)await upd('advances',{recovered:r},'id',id)});S.av=false;S.avmode=null;log(GM().prenom,`Remboursement d’avance de ${fmt(a)} (${t}) pour ${nm(MB())}.`);setMsg(`Remboursement d’avance enregistré : ${fmt(a)}.`,true)}
+ else{let left=a;const ups=[];S.adv.filter(x=>x.m===S.gm&&x.t===t).sort((x,y)=>String(x.at).localeCompare(String(y.at))).forEach(x=>{const k=Math.min(left,x.amount-(x.rec||0));if(k>0){x.rec=(x.rec||0)+k;left-=k;ups.push([x.id,x.rec])}});const rid2=crypto.randomUUID(),mid2=S.gm,adv0=ups.length?ups[0][0]:null;(S.repay=S.repay||[]).push({id:rid2,m:mid2,amount:a,at:new Date().toISOString(),t});dbw(async()=>{for(const[id,r] of ups)await upd('advances',{recovered:r},'id',id);await ins('advance_repayments',{id:rid2,advance_id:adv0,member_id:mid2,type_id:TID[t],amount:a})});S.av=false;S.avmode=null;log(GM().prenom,`Remboursement d’avance de ${fmt(a)} (${t}) pour ${nm(MB())}.`);setMsg(`Remboursement d’avance enregistré : ${fmt(a)}.`,true)}
  render()}
 
 function giveAdv(e){e.preventDefault();const f=new FormData(e.target),nraw=String(f.get('a')||'').trim(),a=/^\d+$/.test(nraw)?parseInt(nraw,10):NaN,t=String(f.get('t')||''),room=netPool(t)-advMember(t),v={a:f.get('a'),t};
