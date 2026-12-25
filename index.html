@@ -406,7 +406,8 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const TID={Koti:'tontine','Foyer':'adogbe'};
 let TYPES=['Koti','Foyer'],CARDS=[];
 const BASE=k=>String(k).split('#')[0];
-const LETTRES={a50:'ABCDEFGHIJK'.split('')};
+const LET=n=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.slice(0,n).split('');
+const LETTRES={a50:LET(11),a100:LET(15),a125:LET(3),a150:LET(3),a200:LET(4),a250:LET(4),a300:LET(3),a500:LET(1)};
 const takenLets=cid=>new Set();
 const letPick=(cid,hid)=>{const T=takenLets(cid);return `<div class="lw" data-for="${cid}"${hid?' hidden':''}><span class="lh">Lettre du lot</span><div class="lets" role="radiogroup" aria-label="Lettre du lot">${LETTRES[cid].map(x=>T.has(x)?`<span class="let off" title="Déjà prise">${x}</span>`:`<label class="let"><input type="radio" name="lettre_${cid}" value="${x}"><span>${x}</span></label>`).join('')}</div></div>`};
 const CN=k=>CARDS.find(c=>c.id===BASE(k));
