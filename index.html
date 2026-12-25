@@ -1015,8 +1015,7 @@ function pinSync(){
 document.addEventListener('keydown',e=>{if(!PN.mode||PN.mode==='forgot')return;if(/^\d$/.test(e.key)){pinClick({target:{closest:()=>({dataset:{k:e.key},disabled:false})}});e.preventDefault()}else if(e.key==='Backspace'){pinClick({target:{closest:()=>({dataset:{k:'del'},disabled:false})}});e.preventDefault()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){PN.hiddenAt=Date.now()}else if(PN.hiddenAt&&Date.now()-PN.hiddenAt>PIN_IDLE&&pinRead()&&!S.suivi&&S.auth==='ok'&&!PN.mode){PN.unlocked=false;pinSync()}});
 if(!/^#suivi/.test(location.hash||'')&&pinRead()){PN.mode='enter';pinDraw()}
-const swOS=((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)&&/Android/i.test(navigator.userAgent||'');
-if(!swOS&&!/^#suivi/.test(location.hash||'')){const sp=document.createElement('div');sp.id='splash';sp.setAttribute('aria-hidden','true');sp.innerHTML='<img src="'+LOGOF+'" alt="">';document.body.appendChild(sp);setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),500)},1800)}
+if(!/^#suivi/.test(location.hash||'')){const sp=document.createElement('div');sp.id='splash';sp.setAttribute('aria-hidden','true');sp.innerHTML='<img src="'+LOGOF+'" alt="">';document.body.appendChild(sp);setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),500)},1800)}
 boot();
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 </script>
