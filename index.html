@@ -359,7 +359,7 @@ html.pin-on,html.pin-on body{overflow:hidden}
 #splash img{display:block;width:min(260px,70vw);height:auto;animation:spin .7s ease both}
 @keyframes spin{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#splash img{animation:none}#splash{transition:none}}
-.alogo{display:block;width:min(180px,60vw);height:auto;object-fit:contain;margin:0 auto 10px;border-radius:18px;background:#fff}
+.alogo{display:block;width:min(120px,40vw);height:auto;aspect-ratio:1;object-fit:contain;margin:0 auto 10px;border-radius:50%;background:#fff}
 .pbox h2{margin:0;font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .pbox .sub{margin:0;min-height:2.4em}
 .pds{display:flex;gap:16px;margin:4px 0}
@@ -468,7 +468,7 @@ async function boot(){route();
 function viewAuth(){if(S.auth==='loading')return '<section class="panel"><p class="sub">Chargement…</p></section>';
  if(S.auth==='denied')return '<section class="panel"><h2>Accès réservé</h2><p class="sub">Ce compte n’a pas accès à l’administration.</p><button class="btn" data-act="logout">Se déconnecter</button></section>';
  if(S.auth==='error')return `<section class="panel"><h2>Connexion impossible</h2><p class="sub">${esc(S.autherr||'Erreur inconnue')}</p><button class="btn" data-act="logout">Réessayer</button></section>`;
- return `<section class="panel"><img class="alogo" src="${LOGOF}" alt="AviKoti" width="180"><h2>Connexion administrateur</h2><p class="sub">Connectez-vous pour gérer les tontines.</p><form id="loginf"><label style="grid-column:1/-1">Nom d’utilisateur<input name="user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">${fe('loginf','user')}</label><label style="grid-column:1/-1">Code<input name="password" type="password" autocomplete="current-password">${fe('loginf','password')}</label><button class="btn main" type="submit">Se connecter</button></form></section>`}
+ return `<section class="panel"><img class="alogo" src="${LOGO}" alt="Avikoti" width="120" height="120"><h2>Connexion administrateur</h2><p class="sub">Connectez-vous pour gérer les tontines.</p><form id="loginf"><label style="grid-column:1/-1">Nom d’utilisateur<input name="user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">${fe('loginf','user')}</label><label style="grid-column:1/-1">Code<input name="password" type="password" autocomplete="current-password">${fe('loginf','password')}</label><button class="btn main" type="submit">Se connecter</button></form></section>`}
 async function login(e){e.preventDefault();const f=new FormData(e.target),user=String(f.get('user')||'').trim().toLowerCase(),password=String(f.get('password')||'');
  if(!user){fail('loginf','user','Saisissez votre nom d’utilisateur.',{user});return render()}
  if(!password){fail('loginf','password','Saisissez votre code.',{user});return render()}
