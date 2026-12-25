@@ -6,7 +6,13 @@
 <title>Avikoti - Tontine</title>
 <meta name="application-name" content="Avikoti - Tontine">
 <meta name="apple-mobile-web-app-title" content="Avikoti - Tontine">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%AA%99%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111113">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -342,7 +348,25 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 header h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header h1:not([hidden]){flex:1 1 45%}
-.m-btns{display:flex;gap:8px;margin-top:14px}.av-choice{display:grid;gap:10px}.m-btns.m-ctr{justify-content:center}.m-btns.m-ctr .m-stopbtn{flex:0 0 auto;min-width:170px;padding:0 28px}.acts2:empty{display:none}.m-btns .m-stopbtn{margin-top:0;width:auto;flex:1 1 0;min-width:0;padding:0 8px}.m-stopbtn{display:block;width:100%;min-height:44px;margin-top:14px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:transparent;color:#fff;font:700 .9rem inherit;font-family:inherit;cursor:pointer}.m-stopbtn:disabled{opacity:.4;cursor:not-allowed}.m-hero{position:relative}.m-copy{position:absolute;top:10px;right:10px;min-width:40px;min-height:40px;color:rgba(255,255,255,.75)}
+.m-btns{display:flex;gap:8px;margin-top:14px}.av-choice{display:grid;gap:10px}
+html.pin-on,html.pin-on body{overflow:hidden}
+#pinlock{position:fixed;inset:0;z-index:9999;background:var(--bg);display:grid;place-items:center;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));overflow:auto}
+#pinlock[hidden]{display:none}
+.pbox{width:100%;max-width:340px;display:grid;gap:14px;justify-items:center;text-align:center}
+.plogo{width:84px;height:84px;object-fit:contain;border-radius:50%;background:#fff}
+.alogo{display:block;width:120px;height:120px;object-fit:contain;margin:0 auto 6px;border-radius:50%;background:#fff}
+.pbox h2{margin:0;font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
+.pbox .sub{margin:0;min-height:2.4em}
+.pds{display:flex;gap:16px;margin:4px 0}
+.pd{width:16px;height:16px;border-radius:50%;border:2px solid var(--ind)}
+.pd.on{background:var(--ind)}
+.perr{margin:0;min-height:1.3em;color:var(--late);font-size:.88rem;font-weight:600}
+.pkp{display:grid;grid-template-columns:repeat(3,76px);gap:14px;justify-content:center}
+.pk{width:76px;height:76px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-weight:700;font-size:1.6rem;font-family:inherit;box-shadow:var(--shadow);cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0}
+.pk:active{background:var(--ind);color:var(--indtxt)}
+.pk:disabled{opacity:.4;cursor:not-allowed}
+.pdel{font-size:1.4rem}
+.plnk{border:0;background:none;color:var(--mute);font-weight:600;font-size:.9rem;font-family:inherit;text-decoration:underline;cursor:pointer;padding:8px}.m-btns.m-ctr{justify-content:center}.m-btns.m-ctr .m-stopbtn{flex:0 0 auto;min-width:170px;padding:0 28px}.acts2:empty{display:none}.m-btns .m-stopbtn{margin-top:0;width:auto;flex:1 1 0;min-width:0;padding:0 8px}.m-stopbtn{display:block;width:100%;min-height:44px;margin-top:14px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:transparent;color:#fff;font:700 .9rem inherit;font-family:inherit;cursor:pointer}.m-stopbtn:disabled{opacity:.4;cursor:not-allowed}.m-hero{position:relative}.m-copy{position:absolute;top:10px;right:10px;min-width:40px;min-height:40px;color:rgba(255,255,255,.75)}
 .cur{font-size:max(.65em,.66rem);font-weight:400;opacity:.65;letter-spacing:0}
 .m-cyc{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;margin:4px 0 8px;max-width:100%}.m-cyc::-webkit-scrollbar{display:none}.m-cy{flex:0 0 auto;min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-family:inherit;font-size:.85rem;font-weight:600;cursor:pointer}.m-cy.done{color:var(--ok)}.m-cy.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .msg.ok{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(88vw,360px);box-sizing:border-box;z-index:90;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:0;padding:24px 22px 22px;font-size:1.05rem;line-height:1.4;border-radius:22px;border:2px solid var(--ok);box-shadow:0 18px 50px rgba(0,0,0,.3);margin:0;cursor:pointer}
@@ -437,7 +461,7 @@ async function boot(){route();
 function viewAuth(){if(S.auth==='loading')return '<section class="panel"><p class="sub">Chargement…</p></section>';
  if(S.auth==='denied')return '<section class="panel"><h2>Accès réservé</h2><p class="sub">Ce compte n’a pas accès à l’administration.</p><button class="btn" data-act="logout">Se déconnecter</button></section>';
  if(S.auth==='error')return `<section class="panel"><h2>Connexion impossible</h2><p class="sub">${esc(S.autherr||'Erreur inconnue')}</p><button class="btn" data-act="logout">Réessayer</button></section>`;
- return `<section class="panel"><h2>Connexion administrateur</h2><p class="sub">Connectez-vous pour gérer les tontines.</p><form id="loginf"><label style="grid-column:1/-1">Nom d’utilisateur<input name="user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">${fe('loginf','user')}</label><label style="grid-column:1/-1">Code<input name="password" type="password" autocomplete="current-password">${fe('loginf','password')}</label><button class="btn main" type="submit">Se connecter</button></form></section>`}
+ return `<section class="panel"><img class="alogo" src="${LOGO}" alt="Avikoti"><h2>Connexion administrateur</h2><p class="sub">Connectez-vous pour gérer les tontines.</p><form id="loginf"><label style="grid-column:1/-1">Nom d’utilisateur<input name="user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30">${fe('loginf','user')}</label><label style="grid-column:1/-1">Code<input name="password" type="password" autocomplete="current-password">${fe('loginf','password')}</label><button class="btn main" type="submit">Se connecter</button></form></section>`}
 async function login(e){e.preventDefault();const f=new FormData(e.target),user=String(f.get('user')||'').trim().toLowerCase(),password=String(f.get('password')||'');
  if(!user){fail('loginf','user','Saisissez votre nom d’utilisateur.',{user});return render()}
  if(!password){fail('loginf','password','Saisissez votre code.',{user});return render()}
@@ -673,7 +697,7 @@ function viewAdmin(){const T=tabT(['Koti','Foyer']);if(S.cdet)return detail(S.cd
  
  ${S.refunds.some(r=>(CN(r.card)||{}).type===T)?`<section class="panel"><h2>Remboursements</h2>${S.refunds.filter(r=>(CN(r.card)||{}).type===T).map(r=>`<div class="row" style="margin-bottom:8px"><span>${fmt(r.amount)} à ${esc(mname(r.member))} (${cardLabelM(S.members.find(m=>m.id===r.member),r.card)}, retenue ${fmt(r.kept)})${r.at?`<br><small class="sub">Le ${dtOf(r.at)}</small>`:''}</span>${r.paid?'<b>payé</b>':`<button class="btn main" data-act="payref" data-id="${r.id}">Marquer comme payé</button>`}</div>`).join('')}</section>`:''}
  <section class="panel"><h2>Journal d’audit</h2><div class="wrap"><table><tbody>${S.audit.slice(0,10).map(a=>`<tr><td>${dtOf(a.at)}</td><td>${esc(a.who)}</td><td>${esc(a.txt)}</td></tr>`).join('')}</tbody></table></div></section>
- <p style="margin:6px 0 24px;text-align:center"><button class="btn" type="button" data-act="logout">Se déconnecter</button></p>`}
+ <div style="display:grid;gap:10px;margin:6px 0 24px"><button class="btn" type="button" data-act="pinchange">Changer le code PIN</button><button class="btn" type="button" data-act="logout">Se déconnecter</button></div>`}
 
 document.addEventListener('change',e=>{const t=e.target;if(!t)return;if(t.type==='radio'&&/^lettre_/.test(t.name||'')&&t.form){const cb=t.form.elements['card_'+t.name.slice(7)];if(cb)cb.checked=true}if(t.type==='checkbox'&&/^card_/.test(t.name||'')&&t.form&&t.form.id==='regf'){const w=t.form.querySelector('.lw[data-for="'+t.name.slice(5)+'"]');if(w){w.hidden=!t.checked;if(!t.checked)w.querySelectorAll('input').forEach(i=>{i.checked=false})}}if(t.name==='acard'&&t.form&&t.form.id==='addf'){t.form.querySelectorAll('.lw').forEach(w=>{w.hidden=w.dataset.for!==t.value})}});
 function render(){
@@ -756,6 +780,7 @@ document.addEventListener('click',e=>{
  if(act==='reqchange'){const d=MB().draft,ch=CARDS.filter(c=>d[c.id]!==cardAt(c.id,TODAY));S.requests.push({id:S.rid++,type:'changement',status:'soumise',member:S.gm,by:BYG(),sel:{...d},detail:`${ch.map(c=>c.name+' : '+(d[c.id]?'ajoutée, jour 1 aujourd’hui':'retirée dès demain')).join(', ')}.`});log(GM().prenom,`Changement de cartes soumis pour ${nm(MB())}.`);if(S.mgrOn)setMsg('Changement soumis à l’administrateur. Une carte ajoutée commencera au jour 1 à son approbation.',true);else{decide(S.requests[S.requests.length-1],true);setMsg('Changement appliqué. Une carte ajoutée commence au jour 1, aujourd’hui.',true)}}
  if(act==='reqstop'){const k=stopCalc(id);S.requests.push({id:S.rid++,type:'arrêt',card:id,member:S.gm,by:'le membre',status:'soumise',detail:`${CN(id).name} : versé ${fmt(k.v)}, retenue ${fmt(k.ret)}, avances déduites ${fmt(k.ded)}, remboursable ${fmt(k.refund)}.`});log(nm(MB()),`Demande d’arrêt de la ${CN(id).name} soumise.`);setMsg('Demande d’arrêt envoyée.',true)}
  if(act==='closemsg')S.msg=null;
+ if(act==='pinchange')pinStart();
  if(act==='logout'){sb.auth.signOut().then(()=>{S.auth='login';S.members=[];S.payments=[];S.gm=null;S.err=null;render()})}
  if(act==='aview'){S.aview=id;S.cdet=null;S.cpage=false}
  if(act==='cdet')S.cdet=id;if(act==='cartesopen'){S.cpage=true;S.cdet=null}
@@ -918,7 +943,7 @@ function dayKey(at){try{return new Date(at).toLocaleDateString('en-CA',{timeZone
 function todayTot(T){const k=dayKey(new Date());return S.payments.filter(x=>(CN(x.card)||{}).type===T&&x.at&&dayKey(x.at)===k).reduce((s,x)=>s+x.amount,0)}
 function refPaidTot(T){return S.refunds.filter(r=>(CN(r.card)||{}).type===T&&r.paid).reduce((s,r)=>s+r.amount,0)}
 function dtOf(at){if(!at)return '';try{const d=new Date(at);if(isNaN(d))return '';return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric',timeZone:'Africa/Porto-Novo'})}catch(e){return ''}}
-{const _r=render;render=function(){_r.apply(this,arguments);syncStop();syncShare();fcfaFix();calInit();syncHist()}}
+{const _r=render;render=function(){_r.apply(this,arguments);syncStop();syncShare();fcfaFix();calInit();syncHist();try{pinSync()}catch(e){}}}
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('popstate',e=>{
  if(hSkip>0){hSkip--;return}
  const n=(e.state&&e.state.carnet)||0;
@@ -926,7 +951,65 @@ if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener(
  for(let i=hDepth-n;i>0;i--)if(!goUp())break;
  hDepth=n;render();if(window.scrollTo)window.scrollTo(0,0)});
 
+const LOGO='logo-mark.png';
+/* ===== Code PIN à l'ouverture ===== */
+const PINK='avk_pin_v1',PINF='avk_pin_fail',PIN_IDLE=5*60*1000;
+const pinLS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const pinRead=()=>{try{return JSON.parse(pinLS.get(PINK)||'null')}catch(e){return null}};
+const pinFail=()=>{try{return JSON.parse(pinLS.get(PINF)||'{}')||{}}catch(e){return {}}};
+const pinWait=()=>Math.max(0,Math.ceil(((pinFail().until||0)-Date.now())/1000));
+const pinHex=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');
+async function pinHash(pin,salt){
+ try{if(window.crypto&&crypto.subtle){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},k,256);return pinHex(b)}}catch(e){}
+ let h=5381;const t=salt+':'+pin;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return 'x'+h}
+const pinSalt=()=>{const a=new Uint8Array(12);if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);else for(let i=0;i<12;i++)a[i]=Math.floor(Math.random()*256);return pinHex(a)};
+const PN={mode:null,prev:null,buf:'',first:'',err:'',change:false,unlocked:false,hiddenAt:0,tick:null};
+function pinEl(){let el=document.getElementById('pinlock');if(!el){el=document.createElement('div');el.id='pinlock';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','pint');el.hidden=true;document.body.appendChild(el);el.addEventListener('click',pinClick)}return el}
+function pinDraw(){const el=pinEl(),m=PN.mode;
+ if(PN.tick){clearInterval(PN.tick);PN.tick=null}
+ if(!m){el.hidden=true;document.documentElement.classList.remove('pin-on');return}
+ const wait=(m==='enter'||m==='old')?pinWait():0;
+ if(wait>0)PN.tick=setInterval(()=>{if(pinWait()<=0){clearInterval(PN.tick);PN.tick=null;PN.err=''}pinDraw()},1000);
+ if(m==='forgot'){el.innerHTML=`<div class="pbox"><img class="plogo" src="${LOGO}" alt="Avikoti"><h2 id="pint">Code oublié</h2><p class="sub">Pour créer un nouveau code, déconnectez-vous puis reconnectez-vous avec votre e-mail et votre mot de passe. Un nouveau code vous sera alors demandé.</p><button type="button" class="btn main" data-k="reset">Me déconnecter</button><button type="button" class="plnk" data-k="back">Retour</button></div>`;el.hidden=false;document.documentElement.classList.add('pin-on');return}
+ const T={enter:['Code PIN','Entrez votre code à 4 chiffres'],old:['Code actuel','Entrez votre code actuel'],create:['Créez votre code PIN','Choisissez 4 chiffres. Il sera demandé à chaque ouverture.'],confirm:['Confirmez le code','Saisissez le même code une seconde fois']}[m];
+ const dots=[0,1,2,3].map(i=>`<span class="pd ${i<PN.buf.length?'on':''}"></span>`).join('');
+ const keys=['1','2','3','4','5','6','7','8','9'].map(k=>`<button type="button" class="pk" data-k="${k}" ${wait?'disabled':''}>${k}</button>`).join('');
+ el.innerHTML=`<div class="pbox"><img class="plogo" src="${LOGO}" alt="Avikoti"><h2 id="pint">${T[0]}</h2><p class="sub">${wait?'Trop d’essais. Réessayez dans '+wait+' s.':T[1]}</p><div class="pds" role="img" aria-label="${PN.buf.length} chiffre${PN.buf.length>1?'s':''} saisi${PN.buf.length>1?'s':''} sur 4">${dots}</div><p class="perr" role="alert">${PN.err||''}</p><div class="pkp">${keys}<span></span><button type="button" class="pk" data-k="0" ${wait?'disabled':''}>0</button><button type="button" class="pk pdel" data-k="del" aria-label="Effacer le dernier chiffre">⌫</button></div>${m==='enter'?'<button type="button" class="plnk" data-k="forgot">Code oublié ?</button>':''}${PN.change?'<button type="button" class="plnk" data-k="cancel">Annuler</button>':''}</div>`;
+ el.hidden=false;document.documentElement.classList.add('pin-on')}
+function pinClose(){PN.mode=null;PN.buf='';PN.first='';PN.err='';PN.change=false;pinDraw()}
+function pinStart(){PN.change=true;PN.mode='old';PN.buf='';PN.err='';pinDraw()}
+function pinClick(e){const b=e.target.closest('button[data-k]');if(!b||b.disabled)return;const k=b.dataset.k;
+ if(k==='del'){PN.buf=PN.buf.slice(0,-1);PN.err='';return pinDraw()}
+ if(k==='forgot'){PN.prev=PN.mode;PN.mode='forgot';PN.err='';return pinDraw()}
+ if(k==='back'){PN.mode=PN.prev||'enter';PN.buf='';return pinDraw()}
+ if(k==='reset'){pinLS.del(PINK);pinLS.del(PINF);PN.unlocked=true;pinClose();sb.auth.signOut().then(()=>{S.auth='login';S.members=[];S.payments=[];S.gm=null;S.err=null;render()});return}
+ if(k==='cancel'){pinClose();return}
+ if(/^\d$/.test(k)&&PN.buf.length<4){PN.buf+=k;PN.err='';pinDraw();if(PN.buf.length===4)pinSubmit()}}
+async function pinSubmit(){const code=PN.buf,m=PN.mode,st=pinRead();
+ if(m==='enter'||m==='old'){
+  if(!st){PN.mode='create';PN.buf='';return pinDraw()}
+  if(pinWait()>0){PN.buf='';return pinDraw()}
+  const h=await pinHash(code,st.s);
+  if(h===st.h){pinLS.del(PINF);if(m==='enter'){PN.unlocked=true;pinClose()}else{PN.mode='create';PN.buf='';PN.err='';pinDraw()}}
+  else{const f=pinFail(),n=(f.n||0)+1,left=5-n;let until=0;if(n>=5)until=Date.now()+30000*Math.pow(2,Math.min(4,n-5));pinLS.set(PINF,JSON.stringify({n,until}));PN.buf='';PN.err='Code incorrect.'+(left>0?' '+left+' essai'+(left>1?'s':'')+' restant'+(left>1?'s':'')+'.':'');pinDraw()}
+  return}
+ if(m==='create'){PN.first=code;PN.mode='confirm';PN.buf='';PN.err='';return pinDraw()}
+ if(m==='confirm'){
+  if(code!==PN.first){PN.mode='create';PN.first='';PN.buf='';PN.err='Les deux codes ne correspondent pas. Recommencez.';return pinDraw()}
+  const s=pinSalt(),h=await pinHash(code,s);pinLS.set(PINK,JSON.stringify({s,h}));pinLS.del(PINF);PN.unlocked=true;pinClose();setMsg('Code PIN enregistré.',true);render()}}
+function pinSync(){
+ if(PN.change&&PN.mode)return;
+ if(S.suivi){if(PN.mode)pinClose();return}
+ if(S.auth==='login'){PN.unlocked=true;if(PN.mode)pinClose();return}
+ if(S.auth==='denied'||S.auth==='error')return;
+ const st=pinRead();
+ if(S.auth==='ok'&&!st){if(PN.mode!=='create'&&PN.mode!=='confirm'){PN.mode='create';PN.buf='';PN.err='';pinDraw()}return}
+ if(st&&!PN.unlocked&&!PN.mode){PN.mode='enter';PN.buf='';PN.err='';pinDraw()}}
+document.addEventListener('keydown',e=>{if(!PN.mode||PN.mode==='forgot')return;if(/^\d$/.test(e.key)){pinClick({target:{closest:()=>({dataset:{k:e.key},disabled:false})}});e.preventDefault()}else if(e.key==='Backspace'){pinClick({target:{closest:()=>({dataset:{k:'del'},disabled:false})}});e.preventDefault()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){PN.hiddenAt=Date.now()}else if(PN.hiddenAt&&Date.now()-PN.hiddenAt>PIN_IDLE&&pinRead()&&!S.suivi&&S.auth==='ok'&&!PN.mode){PN.unlocked=false;pinSync()}});
+if(!/^#suivi/.test(location.hash||'')&&pinRead()){PN.mode='enter';pinDraw()}
 boot();
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 </script>
 </body>
 </html>
